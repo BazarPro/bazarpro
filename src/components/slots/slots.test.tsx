@@ -61,8 +61,8 @@ beforeEach(() => {
 });
 
 describe('EventSchedule', () => {
-  const show = (shown = event, isSeller = false) =>
-    render(<EventSchedule event={shown} isSeller={isSeller} />, { wrapper: MemoryRouter });
+  const show = (shown = event) =>
+    render(<EventSchedule event={shown} />, { wrapper: MemoryRouter });
 
   it('is not there for a bazaar with nothing but its own time', () => {
     answers['slots.forEvent'] = { slots: [], mine: [] };
@@ -91,7 +91,7 @@ describe('EventSchedule', () => {
       slots: [slot('a', 'entry', 10, 3), slot('b', 'dropoff', 8, 3)],
       mine: [],
     };
-    show(event, true);
+    show();
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Einlass reservieren' })).toHaveAttribute(
       'href',

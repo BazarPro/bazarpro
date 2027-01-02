@@ -61,6 +61,23 @@ const SUMMARY = {
   sellersToCollect: [],
 };
 
+/** The bazaar ended an hour ago, its cash as in `summary` */
+const answer = (summary: unknown) =>
+  vi.mocked(useQuery).mockImplementation(
+    ((query: unknown) =>
+      ({
+        'events.getEventFinancialSummary': summary,
+        'events.getEvent': ENDED,
+      })[getFunctionName(query) as string]) as typeof useQuery
+  );
+
+const ENDED = {
+  _id: 'evt1',
+  title: 'Herbstbasar',
+  startDate: Date.now() - 5 * 3600_000,
+  endDate: Date.now() - 3600_000,
+};
+
 const sale = (id: string, paid: number, more: Partial<OfflineSale> = {}): OfflineSale =>
   ({
     deskSaleId: id,
@@ -88,10 +105,7 @@ describe('CashReconciliationPage', () => {
     resetOfflineCheckout();
     connection.connected = true;
     access.missing = '';
-    vi.mocked(useQuery).mockImplementation(((query: unknown) =>
-      getFunctionName(query) === 'events.getEventFinancialSummary'
-        ? SUMMARY
-        : undefined) as typeof useQuery);
+    answer(SUMMARY);
   });
 
   it('settles and exports when nothing waits', () => {
@@ -104,27 +118,26 @@ describe('CashReconciliationPage', () => {
   it('leads only those to settle who may (#481)', () => {
     access.missing = 'payout';
     renderPage();
-    expect(screen.getAllByText('In der Kasse sollten sein')).not.toHaveLength(0);
+    expect(
+      screen.getByRole('heading', { name: '2.015,00 € sollten in der Kasse sein' })
+    ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Verkäufer abrechnen/ })).not.toBeInTheDocument();
   });
 
   it('leads to the receipts, also without the right to the sums', () => {
     renderPage();
-    expect(screen.getByRole('link', { name: 'Einkäufe & Belege' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Einkäufe & Belege/ })).toHaveAttribute(
       'href',
       '/events/view/evt1/receipts'
     );
     cleanup();
     access.missing = 'cashSummary';
     renderPage();
-    expect(screen.getByRole('link', { name: 'Einkäufe & Belege' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Einkäufe & Belege/ })).toBeInTheDocument();
   });
 
   it('keeps money paid by transfer in the cash box (#421)', () => {
-    vi.mocked(useQuery).mockImplementation(((query: unknown) =>
-      getFunctionName(query) === 'events.getEventFinancialSummary'
-        ? { ...SUMMARY, vendorsPaidCount: 3, totalTransferred: 45 }
-        : undefined) as typeof useQuery);
+    answer({ ...SUMMARY, vendorsPaidCount: 3, totalTransferred: 45 });
     renderPage();
     const row = screen.getByText('Überwiesen (von deinem Konto)').parentElement!;
     expect(row).toHaveTextContent('45,00 €');

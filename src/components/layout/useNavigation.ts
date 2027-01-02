@@ -5,12 +5,14 @@ import {
   Calendar,
   FileText,
   Flag,
+  HandHeart,
   Home,
   Inbox,
   LayoutDashboard,
   LayoutGrid,
   Megaphone,
   Package,
+  PackageCheck,
   Receipt,
   Scale,
   ScrollText,
@@ -31,6 +33,7 @@ import { api } from '../../lib/api/functions';
 import { useOptionalQuery, useQuery } from '../../lib/api/react';
 import type { Id } from '../../lib/api/types';
 import type { HelperPermission } from '../../shared/constants';
+import { COLLECT_WITHIN } from '../../shared/eventPhase';
 import { useCurrentBazaarStep } from '../../hooks/useCurrentBazaarStep';
 import type { OrganizerStep } from '../../lib/nextSteps';
 
@@ -90,8 +93,10 @@ export function useNavigation({
   // On a phone the mailbox takes the place of the search once there is a bazaar
   const ownBazaars = useQuery(
     api.events.getMyRegisteredEvents,
-    role === 'participant' ? {} : 'skip'
+    role === 'participant' ? { includePast: true } : 'skip'
   );
+  // Also for the days after it, while the money and the leftovers are picked up
+  const hasBazaar = !!ownBazaars?.some((event) => event.endDate > Date.now() - COLLECT_WITHIN);
   const step = useCurrentBazaarStep(role === 'organizer' ? eventId : undefined);
   const event = useQuery(
     api.events.getEvent,
@@ -120,7 +125,7 @@ export function useNavigation({
       // Messages of the organizers, and being excluded or the answer to an application
       badge: (notices?.messages ?? 0) + (notices?.participation ?? 0),
       badgeLabel: 'notifications',
-      tab: !!ownBazaars?.length,
+      tab: hasBazaar,
     },
     {
       icon: Package,
@@ -148,7 +153,7 @@ export function useNavigation({
       label: isSingle ? t('menu.currentBazaar') : t('menu.findBazaars'),
       tabLabel: isSingle ? t('menu.events') : t('menu.find'),
       page: '/browse-events',
-      tab: !ownBazaars?.length,
+      tab: !hasBazaar,
       onboardingId: 'sidebar-events-search',
     },
   ];
@@ -229,12 +234,13 @@ export function useNavigation({
           ],
           current: at('sellers'),
         },
-        ...((isAdmin || roles?.includes('organizer')) && event?.features?.volunteerPlan
+        ...(isAdmin || roles?.includes('organizer')
           ? [
               {
-                icon: Calendar,
+                icon: HandHeart,
                 label: t('menu.volunteers'),
                 page: `/events/view/${eventId}/volunteers`,
+                current: at('helpers'),
               },
             ]
           : []),
@@ -251,9 +257,21 @@ export function useNavigation({
           icon: Box,
           label: t('menu.products'),
           page: `/events/view/${eventId}/products`,
-          tab: true,
-          current: at('intake'),
+          // While the items come in, taking them in has this place on the phone
+          tab: !(at('intake') && allows('intake')),
         },
+        ...(allows('intake')
+          ? [
+              {
+                icon: PackageCheck,
+                label: t('menu.intake'),
+                tabLabel: t('menu.intakeShort'),
+                tab: at('intake'),
+                page: `/events/view/${eventId}/intake`,
+                current: at('intake'),
+              },
+            ]
+          : []),
         ...(event?.features?.reservations
           ? [
               {
@@ -284,13 +302,20 @@ export function useNavigation({
                 alsoActiveOn: [
                   `/events/view/${eventId}/receipts`,
                   `/events/view/${eventId}/transfers`,
+                  `/events/view/${eventId}/live`,
+                  `/events/view/${eventId}/settle`,
                 ],
                 tab: ended || !allows('sale'),
                 current: at('settle'),
               },
             ]
           : []),
-        { icon: Settings, label: t('menu.settings'), page: `/events/view/${eventId}/settings` },
+        {
+          icon: Settings,
+          label: t('menu.settings'),
+          page: `/events/view/${eventId}/settings`,
+          current: step === 'settings',
+        },
       ]
     : [];
 
@@ -323,17 +348,16 @@ export function useNavigation({
 
 /** Whether a menu entry belongs to the page shown; sub-pages count, e.g. a new item. */
 export function isActivePage(item: NavItem, currentPage: string, allPages: NavItem[]): boolean {
-  if (item.page === currentPage || item.alsoActiveOn?.includes(currentPage)) return true;
-  if (allPages.some((other) => other.alsoActiveOn?.includes(currentPage))) return false;
-  if (item.page === '/') return false;
   // The most specific entry wins: the bazaar's overview is not active on its sub-pages
-  return (
-    currentPage.startsWith(`${item.page}/`) &&
-    !allPages.some(
-      (other) =>
-        other !== item &&
-        other.page.startsWith(`${item.page}/`) &&
-        currentPage.startsWith(other.page)
-    )
-  );
+  const match = ({ page, alsoActiveOn = [] }: NavItem) =>
+    Math.max(
+      0,
+      ...[page, ...alsoActiveOn]
+        .filter(
+          (path) => currentPage === path || (path !== '/' && currentPage.startsWith(`${path}/`))
+        )
+        .map((path) => path.length)
+    );
+  const own = match(item);
+  return own > 0 && !allPages.some((other) => match(other) > own);
 }

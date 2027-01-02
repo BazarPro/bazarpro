@@ -11,11 +11,11 @@ import type { Doc, Id } from '../../../lib/api/types';
 import { useState } from 'react';
 import {
   BazaarFinderHero,
-  BazaarResultCard,
   BazaarResultsHeading,
   BazaarSearchEmpty,
   BazaarsWithoutPlace,
 } from '../../../components/events/BazaarSearch';
+import { BazaarRow } from '../../../components/events/BazaarRow';
 import {
   BazaarDisplaySwitch,
   BazaarResultsView,
@@ -78,8 +78,10 @@ export function SearchEventsPage() {
     registeredEvents === undefined || excludedEvents === undefined ? undefined : search.results;
 
   return (
-    <div className="page-wide space-y-8">
-      <BazaarFinderHero search={search} categories={categories} inApp />
+    <div className="page-wide space-y-6">
+      <BazaarFinderHero search={search} categories={categories} inApp>
+        <BazaarDisplaySwitch search={search} />
+      </BazaarFinderHero>
 
       <section
         aria-labelledby="bazaar-results"
@@ -94,14 +96,11 @@ export function SearchEventsPage() {
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <BazaarResultsHeading search={search} id="bazaar-results" />
-              <div className="flex flex-wrap items-center gap-2">
-                {results.length > 0 && <BazaarAlertButton search={search} />}
-                <BazaarDisplaySwitch search={search} />
-              </div>
+              {results.length > 0 && <BazaarAlertButton search={search} />}
             </div>
             {results.length > 0 ? (
               <BazaarResultsView search={search} from={from}>
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                <ul className="divide-y border-y">
                   {results.map((result, index) => {
                     const { event } = result;
                     const isExcluded = excluded.has(event._id);
@@ -110,11 +109,11 @@ export function SearchEventsPage() {
                     const { blocked: closed, applies } = describeRegistration(event, now);
                     const StatusIcon = application && STATUS_LOOK[application].icon;
                     return (
-                      <div
+                      <li
                         key={event._id}
                         data-onboarding-id={index === 0 ? 'events-search-first-card' : undefined}
                       >
-                        <BazaarResultCard
+                        <BazaarRow
                           found={result}
                           categories={categories}
                           from={from}
@@ -136,7 +135,11 @@ export function SearchEventsPage() {
                           actions={
                             isMine || isExcluded || application ? (
                               // Items, labels and leaving are on the overview; quieter than joining
-                              <Button asChild variant="ghost" className="flex-1 text-primary">
+                              <Button
+                                asChild
+                                variant="ghost"
+                                className="h-auto min-h-10 whitespace-normal text-primary max-sm:flex-1 dark:text-foreground"
+                              >
                                 <Link to="/">
                                   {t('search.toOverview')}
                                   <ArrowRight className="size-4" />
@@ -144,11 +147,11 @@ export function SearchEventsPage() {
                               </Button>
                             ) : (
                               !isEventOver(event, now) && (
-                                // Outlined: one blue button per card made the whole page shout
+                                // Outlined: the yellow one is the search
                                 <Button
                                   variant="outline"
                                   // "Anmeldung ab …" wraps with large text, not cut off by the card
-                                  className="h-auto min-h-10 flex-1 whitespace-normal"
+                                  className="h-auto min-h-10 whitespace-normal max-sm:flex-1 sm:max-w-44"
                                   disabled={!!closed}
                                   onClick={() => handleJoinClick(event)}
                                 >
@@ -158,10 +161,10 @@ export function SearchEventsPage() {
                             )
                           }
                         />
-                      </div>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               </BazaarResultsView>
             ) : (
               <BazaarSearchEmpty search={search} alert={<BazaarAlertButton search={search} />} />

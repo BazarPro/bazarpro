@@ -475,3 +475,84 @@ async fn only_bazaars_with_the_right_to_the_figures_are_compared(db: PgPool) {
         "insights.notEarlier"
     );
 }
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn the_takings_come_by_half_hour(db: PgPool) {
+    let desk = Desk::new(db.clone(), json!({})).await;
+    for (minutes, price) in [(5, 10.), (25, 5.), (31, 20.), (95, 1.)] {
+        let (_, relation) = desk.item("Ball", price).await;
+        desk.sell(json!({ "eventProductId": relation })).await.ok();
+        exec!(
+            &db,
+            "UPDATE purchases SET created_at = '2026-03-01T09:00:00Z'::timestamptz
+               + make_interval(mins => $1) WHERE total_amount = $2",
+            minutes,
+            rust_decimal::Decimal::try_from(price).unwrap()
+        );
+    }
+    let start = 1_772_355_600_000_i64;
+    let step = |half_hours: i64, revenue: f64, items: i64| json!({ "at": (start + half_hours * 1_800_000) as f64, "revenue": revenue, "items": items });
+    assert_eq!(
+        figures(&desk, "getTimeline").await,
+        json!([step(0, 15., 2), step(1, 20., 1), step(3, 1., 1)])
+    );
+    let (_, seller) = helper(&desk, "Kasse", &["sale"]).await;
+    let args = json!({ "eventId": desk.event });
+    let reply = ask(&desk, "getTimeline", args, &seller).await;
+    assert_eq!(reply.status, StatusCode::FORBIDDEN);
+}
+
+#[sqlx::test(migrator = "bazarpro_backend::MIGRATOR")]
+async fn the_overview_says_what_waits_for_the_team(db: PgPool) {
+    let desk = Desk::new(db.clone(), json!({ "volunteerPlan": true })).await;
+    let now = chrono::Utc::now().timestamp_millis();
+    let hour = 3_600_000;
+    let tasks: Vec<Value> = [
+        ("Kasse", 1, 2),
+        ("Kasse", 2, 3),
+        ("Abbau", 3, 1),
+        ("Aufbau", -5, 4),
+    ]
+    .iter()
+    .map(|(title, start, capacity)| {
+        json!({ "title": title, "starts": now + start * hour, "ends": now + (start + 1) * hour,
+                    "capacity": capacity, "instructions": "", "supplies": false, "variants": {} })
+    })
+    .collect();
+    let change = async |action: Value| {
+        let args = json!({ "eventId": desk.event, "action": action });
+        desk.app
+            .mutation("volunteers.change", args, Some(&desk.team))
+            .await
+            .ok()
+    };
+    change(json!({ "type": "add", "tasks": tasks })).await;
+    let first: Uuid = scalar!(
+        &db,
+        "SELECT id FROM volunteer_tasks WHERE title = 'Kasse' ORDER BY starts LIMIT 1"
+    );
+    let seller = fixtures::session(&db, desk.seller).await;
+    let args = json!({ "eventId": desk.event, "action": { "type": "join", "id": first } });
+    desk.app
+        .mutation("volunteers.change", args, Some(&seller))
+        .await
+        .ok();
+    let applicant = fixtures::user(&db, "Applicant").await;
+    exec!(
+        &db,
+        "INSERT INTO event_applications (event_id, user_id) VALUES ($1, $2)",
+        desk.event,
+        applicant
+    );
+    let overview = figures(&desk, "getOverview").await;
+    // The set-up is over: nobody is missing there any more
+    assert_eq!(
+        overview["missingHelpers"],
+        json!([{ "title": "Kasse", "missing": 4, "supplies": false },
+               { "title": "Abbau", "missing": 1, "supplies": false }])
+    );
+    assert_eq!(overview["helpersToConfirm"], 1);
+    assert_eq!(overview["applications"], 1);
+    assert_eq!(overview["sellersWithoutItems"], 1);
+    assert_eq!(overview["helpersToCheck"], 0);
+}

@@ -37,7 +37,7 @@ import { FilterTabs } from './components/AdminShared';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
 import { PastEventsHandover } from '../../components/account/PastEventsHandover';
-import { TableRowsSkeleton } from '../../components/ui/loading';
+import { TableRowsSkeleton } from '../../components/ui/table-skeleton';
 import { Pagination } from '../../components/ui/pagination';
 import { usePagedItems } from '../../hooks/usePagedItems';
 

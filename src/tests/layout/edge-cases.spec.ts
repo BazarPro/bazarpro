@@ -354,7 +354,11 @@ test('organizer: bazaars and every page of both', async ({ page }, testInfo) => 
     for (const tab of [
       '',
       '/sellers',
+      '/volunteers',
       '/products',
+      '/intake',
+      '/settle',
+      '/live',
       '/checkout',
       '/cash',
       '/transfers',
@@ -371,8 +375,9 @@ test('organizer: bazaars and every page of both', async ({ page }, testInfo) => 
     await page.goto(`${bazaar}/sellers`);
     await page.locator('[data-seller-trigger]').filter({ visible: true }).last().click();
     await expect(page.getByRole('navigation', { name: 'Du bist hier' })).toBeVisible();
-    for (const view of ['intake', 'settlement', 'info']) {
-      await page.goto(`${page.url().split('?')[0]}?view=${view}`);
+    const seller = page.url().split('/').pop();
+    for (const view of ['intake', 'settle', 'sellers']) {
+      await page.goto(`${bazaar}/${view}/${seller}`);
       await page.waitForLoadState('networkidle');
       await check(page, testInfo, `organizer-${name}-seller-${view}`);
     }

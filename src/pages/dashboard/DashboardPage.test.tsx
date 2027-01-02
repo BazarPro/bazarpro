@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthState, useQuery } from '../../lib/api/react';
@@ -12,6 +12,7 @@ import { resetSelectedEvent, selectEvent } from '../../lib/selectedEvent';
 const markSeen = vi.hoisted(() => vi.fn(async () => null));
 vi.mock('../../lib/api/react', () => ({
   useQuery: vi.fn(),
+  useOptionalQuery: (...args: unknown[]) => (useQuery as (...all: unknown[]) => unknown)(...args),
   useQueryResult: (ref: Parameters<typeof useQuery>[0]) => ({
     value: useQuery(ref, {}),
     loading: false,
@@ -27,6 +28,11 @@ vi.mock('../../context/UserRoleContext', () => ({
 // Tested on its own (MyBazaars.test.tsx); here only that it is on the overview
 vi.mock('../../components/participation/MyBazaars', () => ({
   MyBazaars: () => <section aria-label="Meine Basare" />,
+}));
+vi.mock('../../components/products/LabelPrintDialog', () => ({
+  LabelPrintDialog: ({ products }: { products: unknown[] }) => (
+    <div role="dialog">{products.length} Etiketten</div>
+  ),
 }));
 vi.mock('../administrator/AdminOverviewPage', () => ({
   AdminOverviewPage: () => <h1>Admin-Übersicht</h1>,
@@ -102,7 +108,9 @@ describe('DashboardPage', () => {
   it('shows the next bazaar on the roadmap and the own bazaars below it', () => {
     seller();
     renderAt(<DashboardPage />);
-    expect(screen.getByRole('heading', { name: 'Hallo Erika!' })).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('next-step')).getByRole('heading', { level: 1 })
+    ).toBeInTheDocument();
     expect(screen.getByText('3 Artikel angemeldet')).toBeInTheDocument();
     expect(screen.getByText('Verkäufernummer 17')).toBeInTheDocument();
     expect(
@@ -110,6 +118,133 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument();
     // "Meine Basare" moved here from the search
     expect(screen.getByRole('region', { name: 'Meine Basare' })).toBeInTheDocument();
+  });
+
+  it('prints the labels right here, then names the time and place of the hand-in', () => {
+    const withTimes = {
+      ...kita,
+      features: {
+        extraDates: [
+          {
+            kind: 'dropoff',
+            label: '',
+            start: now + DAY,
+            end: now + DAY + 7200_000,
+            place: 'Pfarrheim',
+          },
+        ],
+      },
+    };
+    seller({ 'events.getMyRegisteredEvents': [withTimes] });
+    renderAt(<DashboardPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Etiketten drucken' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('3 Etiketten');
+    cleanup();
+
+    seller({
+      'events.getMyRegisteredEvents': [withTimes],
+      'products.getMyProducts': [{ _id: 'p1', eventIds: ['e1'], labelPrintedAt: now }],
+    });
+    renderAt(<DashboardPage />);
+    const step = within(screen.getByTestId('next-step'));
+    expect(step.getByRole('heading', { name: 'Artikel abgeben' })).toBeInTheDocument();
+    expect(step.getByText(/^Abgabe: .*\(Pfarrheim\)$/)).toBeInTheDocument();
+    fireEvent.click(step.getByRole('link', { name: 'Termin ansehen' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/my-bazaars/e1');
+  });
+
+  it('sends sellers to their money after the bazaar, until it is paid', () => {
+    const over = { ...kita, startDate: now - 2 * DAY, endDate: now - DAY };
+    const group = (paid: boolean, payout: number) => ({
+      'events.getMyRegisteredEvents': [over],
+      'products.getMyProducts': [{ _id: 'p1', eventIds: ['e1'], eventStatus: 'available' }],
+      'purchases.getMySales': [{ event: over, paid, items: [{}], totals: { payout } }],
+    });
+    seller(group(false, 12.5));
+    renderAt(<DashboardPage />);
+    const step = within(screen.getByTestId('next-step'));
+    expect(
+      step.getByRole('heading', { name: 'Hol dein Geld und übrige Artikel ab' })
+    ).toBeInTheDocument();
+    expect(
+      step.getByText(
+        '1 verkauft · 12,50 € Auszahlung · Frag den Veranstalter, wann du abholen kannst.'
+      )
+    ).toBeInTheDocument();
+    expect(step.getByRole('link', { name: 'Abrechnung ansehen' })).toHaveAttribute(
+      'href',
+      '/my-sales#e1'
+    );
+    cleanup();
+
+    seller(group(false, -2));
+    renderAt(<DashboardPage />);
+    expect(screen.getByRole('heading', { name: 'Bezahle noch deine Gebühr' })).toBeInTheDocument();
+    cleanup();
+
+    seller(group(true, 12.5));
+    renderAt(<DashboardPage />);
+    expect(screen.queryByText('Abrechnung ansehen')).toBeNull();
+  });
+
+  const over = { ...kita, startDate: now - 2 * DAY, endDate: now - DAY };
+  const owed = (more = {}) => ({
+    event: { ...over, ...more },
+    paid: false,
+    items: [{}],
+    totals: { payout: 12.5 },
+  });
+
+  it('puts a bazaar close by before the money of the last one, which stays in a note', () => {
+    const soon = { ...kita, _id: 'e2', title: 'Herbstbasar', startDate: now + DAY };
+    seller({
+      'events.getMyRegisteredEvents': [over, soon],
+      'purchases.getMySales': [owed()],
+    });
+    renderAt(<DashboardPage />);
+    const step = within(screen.getByTestId('next-step'));
+    expect(step.getByRole('heading', { name: 'Artikel anlegen' })).toBeInTheDocument();
+    const note = screen.getByTestId('still-open');
+    expect(note).toHaveTextContent('Noch offen: 12,50 € vom Kinderbasar');
+    expect(within(note).getByRole('link')).toHaveAttribute('href', '/my-sales#e1');
+  });
+
+  it('asks for the account where the bazaar pays by transfer', () => {
+    seller({
+      'events.getMyRegisteredEvents': [over],
+      'purchases.getMySales': [owed({ bankTransfer: true })],
+      'products.getMyProducts': [],
+      'payouts.getMine': { name: 'Erika' },
+    });
+    renderAt(<DashboardPage />);
+    const step = within(screen.getByTestId('next-step'));
+    expect(
+      step.getByRole('heading', { name: 'Deine Auszahlung ist noch offen' })
+    ).toBeInTheDocument();
+    expect(step.getByRole('link', { name: 'Auszahlung wählen' })).toBeInTheDocument();
+  });
+
+  it('says that everything is handed in, and on sale once it runs', () => {
+    const taken = [{ _id: 'p1', eventIds: ['e1'], eventStatus: 'available' }];
+    seller({ 'products.getMyProducts': taken, 'purchases.getMySales': [] });
+    renderAt(<DashboardPage />);
+    let step = within(screen.getByTestId('next-step'));
+    expect(step.getByRole('heading', { name: 'Alles abgegeben' })).toBeInTheDocument();
+    expect(step.getByRole('link', { name: 'Zum Basar' })).toHaveAttribute('href', '/my-bazaars/e1');
+    cleanup();
+
+    seller({
+      'events.getMyRegisteredEvents': [{ ...kita, startDate: now - 1000 }],
+      'products.getMyProducts': taken,
+      'purchases.getMySales': [],
+    });
+    renderAt(<DashboardPage />);
+    step = within(screen.getByTestId('next-step'));
+    expect(
+      step.getByRole('heading', { name: 'Deine Artikel sind im Verkauf' })
+    ).toBeInTheDocument();
+    fireEvent.click(step.getByRole('link', { name: 'Meine Artikel ansehen' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/my-products|{"filterEvent":"e1"}');
   });
 
   it('tells sellers with items there that prices may come down now (#489)', () => {
@@ -132,7 +267,7 @@ describe('DashboardPage', () => {
   it('leads to the items of that bazaar', () => {
     seller();
     renderAt(<DashboardPage />);
-    fireEvent.click(screen.getByRole('link', { name: /Artikel anlegen/ }));
+    fireEvent.click(screen.getByRole('link', { name: /^Artikel\b.*3 Artikel angemeldet/ }));
     expect(screen.getByTestId('where')).toHaveTextContent('/my-products|{"filterEvent":"e1"}');
   });
 
@@ -311,12 +446,10 @@ describe('DashboardPage', () => {
     });
     renderAt(<DashboardPage />);
     expect(
-      within(screen.getByTestId('next-step')).getByText(
-        'Etiketten drucken und zum Aufbau mitbringen'
-      )
+      within(screen.getByTestId('next-step')).getByRole('heading', { name: 'Etiketten drucken' })
     ).toBeInTheDocument();
-    expect(within(screen.getByTestId('next-step')).getByText(/^Aufbau ab /)).toBeInTheDocument();
-    expect(screen.queryByText(/^Abgabe ab /)).toBeNull();
+    expect(within(screen.getByTestId('next-step')).getByText(/^Aufbau: /)).toBeInTheDocument();
+    expect(screen.queryByText(/^Abgabe: /)).toBeNull();
   });
 
   it('shows why an event was rejected and where one only helps', () => {
@@ -380,7 +513,6 @@ describe('DashboardPage', () => {
     seller({ 'featureFlags.get': { is_demo_mode: true }, 'users.viewer': { _id: 'u1' } });
     renderAt(<DashboardPage />);
     expect(screen.getByText(/Demo-Modus/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Willkommen zurück!' })).toBeInTheDocument();
   });
 
   it('waits for the account', () => {
@@ -435,7 +567,7 @@ describe('HomePage', () => {
     vi.mocked(useAuthState).mockReturnValue({ isLoading: false, isAuthenticated: true });
     renderAt(<HomePage landing={landing} />);
     // The overview is its own chunk
-    expect(await screen.findByRole('heading', { name: 'Hallo Erika!' })).toBeInTheDocument();
+    expect(await screen.findByTestId('next-step')).toBeInTheDocument();
     expect(localStorage.getItem('bazarpro.signedIn')).toBe('1');
 
     vi.mocked(useAuthState).mockReturnValue({ isLoading: true, isAuthenticated: false });

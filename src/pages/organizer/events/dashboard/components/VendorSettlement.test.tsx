@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { VendorWithCalculations } from '../../../../../lib/api/types';
@@ -84,16 +84,15 @@ describe('VendorSettlement: intake fee', () => {
     renderOpen(33);
     expect(screen.getByText('Artikelgebühr (4 × 3,00 €)')).toBeTruthy();
     expect(screen.getByText('−12,00 €')).toBeTruthy();
-    expect(screen.getByText('Auszahlung')).toBeTruthy();
-    expect(screen.getByText('33,00 €')).toBeTruthy();
+    expect(within(screen.getByTestId('settle-amount')).getAllByText('33,00 €')).not.toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Ja, 33,00 € ausgezahlt' })).toBeTruthy();
   });
 
   it('is paid by the seller when the sales do not cover it', () => {
     renderOpen(-7);
     expect(screen.getByText('Artikelgebühr kassieren')).toBeTruthy();
     expect(screen.getByText('Erika Muster zahlt')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Abrechnung abschließen/ }));
-    expect(screen.getByText('7,00 € Artikelgebühr von Erika Muster erhalten')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ja, 7,00 € kassiert' })).toBeTruthy();
   });
 
   it('taking back a settlement where the seller paid returns the money', () => {
@@ -148,7 +147,7 @@ describe('VendorSettlement: nothing to settle (#330)', () => {
       <VendorSettlement
         vendor={{ ...makeVendor(0, false), settlement }}
         commissionPercent={10}
-        itemsToReturn={settlement === 'itemsLeft' ? [{ _id: 'p1', title: 'Helm' }] : []}
+        itemsToReturn={settlement === 'itemsLeft' ? [{ _id: 'p1', title: 'Helm', price: 5 }] : []}
         soldCount={0}
         returnedCount={0}
         notHandedInCount={0}
@@ -157,7 +156,7 @@ describe('VendorSettlement: nothing to settle (#330)', () => {
         onUndo={vi.fn()}
       />
     );
-  const finish = () => screen.queryByRole('button', { name: /Abrechnung abschließen/ });
+  const finish = () => screen.queryByRole('button', { name: 'Alles zurückgegeben' });
 
   it('cannot settle a seller who never handed anything in', () => {
     renderState('nothingHandedIn');
@@ -188,23 +187,28 @@ describe('VendorSettlement: while the bazaar runs, and back again (#411)', () =>
     onSettle: vi.fn(),
   };
 
-  it('warns that the items are still on sale', () => {
+  it('settles with one tap, but asks while the items are still on sale', async () => {
+    const onSettle = vi.fn().mockResolvedValue(undefined);
     const settlement = (runningUntil?: number) => (
       <VendorSettlement
         {...base}
         vendor={makeVendor(20, false)}
-        itemsToReturn={[{ _id: 'p1', title: 'Helm' }]}
+        itemsToReturn={[{ _id: 'p1', title: 'Helm', price: 5 }]}
+        onSettle={onSettle}
         onUndo={vi.fn()}
         runningUntil={runningUntil}
       />
     );
-    const { rerender } = render(settlement());
-    const open = () =>
-      fireEvent.click(screen.getByRole('button', { name: /Abrechnung abschließen/ }));
-    open();
-    expect(screen.queryByText(/Der Basar läuft/)).toBeNull();
-    rerender(settlement(Date.now() + 3_600_000));
-    expect(screen.getByText(/Der Basar läuft/)).toBeTruthy();
+    const { rerender } = render(settlement(Date.now() + 3_600_000));
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, 20,00 € ausgezahlt' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(within(dialog).getByText(/Der Basar läuft/)).toBeTruthy();
+    expect(onSettle).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    rerender(settlement());
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, 20,00 € ausgezahlt' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(onSettle).toHaveBeenCalledOnce());
   });
 
   it.each([true, false])(
@@ -259,7 +263,7 @@ describe('VendorSettlement: bank transfer (#421)', () => {
     show(false, {}, { onTransferred });
     expect(screen.getByText('Geht per Überweisung raus')).toBeTruthy();
     expect(screen.getByText('Nicht bar auszahlen')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Abrechnung abschließen/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /€ ausgezahlt/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Schon selbst überwiesen?' }));
     expect(screen.getByText('45,00 € an Erika Muster überwiesen?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ja, ist überwiesen' }));
@@ -286,8 +290,8 @@ describe('VendorSettlement: bank transfer (#421)', () => {
       {
         onReturn,
         itemsToReturn: [
-          { _id: 'p1', title: 'Helm' },
-          { _id: 'p2', title: 'Mantel', donationReleased: true },
+          { _id: 'p1', title: 'Helm', price: 5 },
+          { _id: 'p2', title: 'Mantel', price: 8, donationReleased: true },
         ],
       }
     );
@@ -304,17 +308,21 @@ describe('VendorSettlement: bank transfer (#421)', () => {
   });
 });
 
-describe('VendorSettlement: donations (#423)', () => {
-  it('keeps the released items apart and settles with them', async () => {
+describe('VendorSettlement: what does not go back (#423)', () => {
+  const items = [
+    { _id: 'p1', title: 'Helm', price: 5 },
+    { _id: 'p2', title: 'Mantel', price: 8, donationReleased: true },
+    { _id: 'p3', title: 'Schal', price: 2 },
+    { _id: 'p4', title: 'Roller', price: 9, missing: true },
+  ];
+  const show = (takesDonations: boolean) => {
     const onSettle = vi.fn().mockResolvedValue(undefined);
     render(
       <VendorSettlement
         vendor={makeVendor(20, false)}
         commissionPercent={10}
-        itemsToReturn={[
-          { _id: 'p1', title: 'Helm' },
-          { _id: 'p2', title: 'Mantel', donationReleased: true },
-        ]}
+        itemsToReturn={takesDonations ? items : [items[0], items[2]]}
+        takesDonations={takesDonations}
         soldCount={1}
         returnedCount={0}
         notHandedInCount={0}
@@ -323,12 +331,43 @@ describe('VendorSettlement: donations (#423)', () => {
         onUndo={vi.fn()}
       />
     );
-    const donations = screen.getByTestId('settle-donations');
-    expect(donations).toHaveTextContent('Mantel');
-    expect(donations).not.toHaveTextContent('Helm');
-    fireEvent.click(screen.getByRole('button', { name: /Abrechnung abschließen/ }));
-    expect(screen.getByText('Ein Artikel gespendet')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Erledigt, abschließen' }));
-    await waitFor(() => expect(onSettle).toHaveBeenCalledWith(['p2']));
+    return onSettle;
+  };
+  const reasons = (title: string) =>
+    within(screen.getByRole('group', { name: `Warum geht „${title}“ nicht zurück?` }));
+  const settle = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, 20,00 € ausgezahlt' }));
+
+  it('books what was left here, cannot be found or turned up again', async () => {
+    const onSettle = show(true);
+    // Released before: stays as a donation unless the seller wants it back
+    expect(screen.getByRole('checkbox', { name: 'Mantel' })).not.toBeChecked();
+    expect(reasons('Mantel').getByRole('button', { name: 'Bleibt als Spende' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Schal' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Helm' }));
+    fireEvent.click(reasons('Helm').getByRole('button', { name: 'Nicht auffindbar' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Roller' }));
+    settle();
+    await waitFor(() =>
+      expect(onSettle).toHaveBeenCalledWith({
+        donated: ['p2'],
+        left: ['p3'],
+        missing: ['p1'],
+        found: ['p4'],
+      })
+    );
+  });
+
+  it('asks for no donation where the bazaar takes none', async () => {
+    const onSettle = show(false);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Helm' }));
+    expect(screen.queryByRole('button', { name: 'Bleibt als Spende' })).toBeNull();
+    settle();
+    await waitFor(() =>
+      expect(onSettle).toHaveBeenCalledWith({ donated: [], left: [], missing: ['p1'], found: [] })
+    );
   });
 });

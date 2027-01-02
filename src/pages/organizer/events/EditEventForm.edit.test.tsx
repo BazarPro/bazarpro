@@ -281,7 +281,8 @@ describe('editing an event', () => {
     expect(screen.queryByText('Event-Dashboard')).not.toBeInTheDocument();
     // Not back to the old value while the saved bazaar is on its way
     expect(commission).toHaveValue('12');
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+    // Nothing left to save: no button that does nothing
+    expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
   });
 
   it('clears both local image previews after saving in place', async () => {

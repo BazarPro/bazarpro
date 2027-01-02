@@ -37,6 +37,7 @@ import type {
 
 export type TableName =
   | '_storage'
+  | 'cashRegisters'
   | 'categories'
   | 'contactMessages'
   | 'documents'
@@ -559,6 +560,48 @@ export type SalesTotals = {
   /** Items from before purchases were recorded: which were bought together is not known */
   unassignedItems: number;
 };
+/** What went through a cash register, without its change money */
+export type RegisterTakings = {
+  cash: number;
+  card: number;
+  purchases: number;
+  paidOut: number;
+  /** Fees sellers paid at the intake or when settled */
+  fees: number;
+};
+export type CashRegisterSummary = RegisterTakings & {
+  _id: Id<'cashRegisters'>;
+  name: string;
+  /** The change money */
+  openingFloat: number;
+  /** What should be in it now */
+  expected: number;
+  /** The last count, with what should have been in it then */
+  counted?: { amount: number; expected: number; at: number; by?: string };
+  /** The latest first */
+  shifts: {
+    name?: string;
+    startedAt: number;
+    endedAt?: number;
+    taken: number;
+    purchases: number;
+  }[];
+};
+export type CashRegisters = {
+  registers: CashRegisterSummary[];
+  /** Bookings of desks that named no register */
+  unassigned?: RegisterTakings;
+  totalFloat: number;
+  totalExpected: number;
+};
+/** A register to pick, without any amount */
+export type CashRegister = {
+  _id: Id<'cashRegisters'>;
+  name: string;
+  holder?: string;
+  mine: boolean;
+  since?: number;
+};
 export type EventOverview = {
   promoted: boolean;
   /** Who sells; helpers count here only with items of their own (`sells`) */
@@ -590,6 +633,16 @@ export type EventOverview = {
   revenue?: number;
   /** Items of offline sales that could not be booked: in no figure yet */
   openConflicts: number;
+  /** Sellers without a single item yet */
+  sellersWithoutItems: number;
+  /** Applications nobody has answered */
+  applications: number;
+  /** Shifts and lists still to come with places left, those that miss most first */
+  missingHelpers: { title: string; missing: number; supplies: boolean }[];
+  /** Promises for shifts still to come that wait for the team's yes */
+  helpersToConfirm: number;
+  /** Begun shifts without a word on who was there; only where it lowers the fees */
+  helpersToCheck: number;
 };
 export type CashierTakings = {
   userId?: Id<'users'>;
@@ -1042,6 +1095,11 @@ export type VendorWithCalculations = {
   itemsLeft?: number | undefined;
   /** Items only the nightly cron marked as returned: nobody has handed them over */
   itemsUnconfirmed?: number | undefined;
+  /** Handed in, whatever became of them */
+  itemsAccepted?: number | undefined;
+  /** When the last item was accepted, and when the seller was settled */
+  acceptedAt?: number | undefined;
+  settledAt?: number | undefined;
   settlement: 'settled' | 'due' | 'itemsLeft' | 'clear' | 'nothingHandedIn';
   /** Sales to pay out or fees to collect, settled or not: counts in the progress */
   hasMoney: boolean;
@@ -2111,8 +2169,11 @@ export interface Api {
         vendorUserId: Id<'users'>;
         /** Unsold items the team keeps as a donation (#423); the others go back */
         donatedProductIds?: Id<'products'>[] | undefined;
+        /** Those the seller leaves here just now, at the table */
+        leftProductIds?: Id<'products'>[] | undefined;
         /** Only the money: the unsold items stay as they are */
         keepItems?: boolean | undefined;
+        registerId?: Id<'cashRegisters'> | undefined;
       },
       { returned: number }
     >;
@@ -2131,7 +2192,13 @@ export interface Api {
     /** The seller paid what is due (`prepaidFeeDue`) when handing in */
     collect: FunctionReference<
       'mutation',
-      { eventId: Id<'events'>; sellerId: Id<'users'>; amount: number; method: PayoutMethod },
+      {
+        eventId: Id<'events'>;
+        sellerId: Id<'users'>;
+        amount: number;
+        method: PayoutMethod;
+        registerId?: Id<'cashRegisters'> | undefined;
+      },
       { amount: number }
     >;
     /** It was not paid after all, or went back */
@@ -3244,7 +3311,52 @@ export interface Api {
     move: FunctionReference<'mutation', { name: string; up: boolean }, null>;
     delete: FunctionReference<'mutation', { name: string }, null>;
   };
+  cashRegisters: {
+    list: FunctionReference<'query', { eventId: Id<'events'> }, CashRegister[]>;
+    /** With the right to the cash summary */
+    getSummary: FunctionReference<'query', { eventId: Id<'events'> }, CashRegisters>;
+    save: FunctionReference<
+      'mutation',
+      {
+        eventId: Id<'events'>;
+        /** Missing: a new one */
+        registerId?: Id<'cashRegisters'> | undefined;
+        name: string;
+        openingFloat: number;
+      },
+      Id<'cashRegisters'>
+    >;
+    /** Only without any booking */
+    remove: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; registerId: Id<'cashRegisters'> },
+      null
+    >;
+    /** I am at it from now on; ends the shift of whoever was */
+    take: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; registerId: Id<'cashRegisters'> },
+      null
+    >;
+    leave: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; registerId: Id<'cashRegisters'> },
+      null
+    >;
+    /** Without an amount: takes the count back */
+    count: FunctionReference<
+      'mutation',
+      { eventId: Id<'events'>; registerId: Id<'cashRegisters'>; amount?: number | undefined },
+      null
+    >;
+  };
   insights: {
+    /** Per half hour, only those with sales */
+    getTimeline: FunctionReference<
+      'query',
+      { eventId: Id<'events'> },
+      { at: number; revenue: number; items: number }[]
+    >;
     getOverview: FunctionReference<'query', { eventId: Id<'events'> }, EventOverview>;
     getCashiers: FunctionReference<
       'query',
@@ -4260,6 +4372,7 @@ export interface Api {
         paymentMethod?: PaymentMethod | undefined;
         /** SumUp's code of the card payment; dropped for cash or when it is no code */
         cardTransactionCode?: string | undefined;
+        registerId?: Id<'cashRegisters'> | undefined;
       },
       {
         proofToken?: string;
@@ -4319,6 +4432,7 @@ export interface Api {
           proofs?: ProofSelection[];
           paymentMethod?: PaymentMethod | undefined;
           cardTransactionCode?: string | undefined;
+          registerId?: Id<'cashRegisters'> | undefined;
           /** How the desk sold: it took only the commission. Booked that way */
           directSale?: boolean | undefined;
           items: {

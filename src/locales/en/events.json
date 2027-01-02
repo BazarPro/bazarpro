@@ -97,7 +97,7 @@
     "products_other": "{{count}} items",
     "registered": "Registered",
     "details": "Details",
-    "join": "Register",
+    "join": "Register as a seller",
     "leaveTitle": "Withdraw from bazaar",
     "leaveConfirm": "Do you really want to withdraw from “{{event}}”?",
     "leave": "Withdraw",
@@ -220,13 +220,14 @@
   },
   "registered": {
     "title": "Registration successful!",
-    "text": "You are now registered for <strong>{{event}}</strong>. Do you want to register items for this bazaar right away?",
+    "text": "You are now selling at <strong>{{event}}</strong>. What comes next:",
     "textItemsClosed": "You are now registered for <strong>{{event}}</strong>. Item registration is already closed: ask the organizer if you would like to bring items.",
     "addExisting": "Add existing items",
-    "noProducts": "You have not created any items yet. Create your first item to register it for this bazaar!",
-    "createNew": "Create new item",
-    "later": "Not now, thanks",
-    "takeAlong": "Bring items left over from the last bazaar"
+    "createNew": "Add an item",
+    "later": "Later",
+    "takeAlong": "Bring items left over from the last bazaar",
+    "ahead": "What comes next",
+    "stepLabels": "Print the labels and attach them to your items"
   },
   "preview": {
     "offers": "Items",
@@ -358,18 +359,13 @@
     "end": "End",
     "atTime": "{{date}}, {{time}}",
     "location": "Location",
-    "limit": "Places for sellers",
     "itemLimit": "Places for items",
     "spots": "{{count}} spots",
     "calendar": "Calendar",
     "ics": "Download as ICS",
     "google": "Add to Google Calendar",
     "contact": "Contact",
-    "taken": "{{count}} of {{limit}} taken",
-    "registration": "Registration",
-    "registrationUntil": "until {{time}}",
-    "registrationWindow": "{{from}} to {{until}}",
-    "registrationClosed": "closed, invitation only"
+    "taken": "{{count}} of {{limit}} taken"
   },
   "page": {
     "notFoundTitle": "Bazaar not found | {{brand}}",
@@ -392,7 +388,8 @@
     "report": "Report bazaar",
     "excluded": "Excluded",
     "previewTitle": "Not published yet.",
-    "previewText": "This is how the page will look. Right now only your team sees it."
+    "previewText": "This is how the page will look. Right now only your team sees it.",
+    "needsCode": "With an access code from the organizer"
   },
   "offers": {
     "loadingTitle": "Loading offers | {{brand}}",
@@ -472,7 +469,9 @@
     "nothingTitle": "You are not signed up for anything",
     "nothingText": "If you would like to help after all, sign up again through the organizer's link.",
     "contact": "Questions? {{contact}}",
-    "more": "See more tasks"
+    "more": "See more tasks",
+    "attended": "You were there",
+    "brought": "Handed in"
   },
   "invitation": {
     "heading": "You are invited",
@@ -622,7 +621,13 @@
       "unplaced_other": "{{count}} bazaars without a known place are only in the list.",
       "toList": "Show list",
       "failed": "The map could not be loaded. Here is the list."
-    }
+    },
+    "question": "Which bazaar is near you?",
+    "canSell": "You can sell here",
+    "organizeRow": "Run a bazaar yourself",
+    "organizeRowText": "Set up in a few minutes, even without an account",
+    "needsCode": "Access code needed",
+    "regionOnly": "Region only"
   },
   "alert": {
     "button": "Notify me",

@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
@@ -24,7 +24,7 @@ use crate::error::{AppError, AppResult};
 use crate::realtime::Topic;
 use crate::register;
 use crate::rpc::{Ctx, Registry};
-use crate::shape::Id;
+use crate::shape::{Id, ms_opt};
 
 pub fn register(registry: &mut Registry) {
     register!(registry, Query "eventRoles.getVendorsForEvent" => get_vendors_for_event);
@@ -720,6 +720,12 @@ pub struct VendorWithCalculations {
     pub items_left: i64,
     /// Items only the night's cron marked as returned, while they may still be there
     pub items_unconfirmed: i64,
+    /// Handed in, whatever became of them
+    pub items_accepted: i64,
+    #[serde(with = "ms_opt")]
+    pub accepted_at: Option<DateTime<Utc>>,
+    #[serde(with = "ms_opt")]
+    pub settled_at: Option<DateTime<Utc>>,
     /// Sales to pay out or fees to collect, settled already or not: these sellers count in
     /// the progress of the settlement
     pub has_money: bool,
@@ -838,6 +844,15 @@ pub async fn load_vendors_with_calculations(
     let features = event.resolved_features();
     let groups = !features.fee_groups.is_empty();
     let handed_in = sales::handed_in_by_seller(ctx.conn(), event_id).await?;
+    let settled_at: HashMap<Uuid, DateTime<Utc>> = sql_as!(
+        fetch_all,
+        ctx.conn(),
+        "SELECT user_id, settled_at FROM event_sellers
+         WHERE event_id = $1 AND settled_at IS NOT NULL",
+        event_id
+    )
+    .into_iter()
+    .collect();
     let helpers: Vec<HelperRow> = sql_as!(
         fetch_all,
         ctx.conn(),
@@ -1026,6 +1041,9 @@ pub async fn load_vendors_with_calculations(
             items_announced: items.announced,
             items_left: items.left,
             items_unconfirmed: if handed_over { 0 } else { items.unconfirmed },
+            items_accepted: items.accepted,
+            accepted_at: items.accepted_at,
+            settled_at: settled_at.get(&vendor).copied(),
             has_money,
             gross_revenue,
             total_discount: gross_revenue - total_revenue,

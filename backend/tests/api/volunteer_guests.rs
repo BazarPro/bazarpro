@@ -280,8 +280,13 @@ async fn a_guest_confirms_by_mail_gets_no_rights_and_withdraws(db: PgPool) {
         "UPDATE users SET email = 'eva@example.org' WHERE id = $1",
         account
     );
-    let confirm = json!({ "type": "confirm", "id": entry, "confirmed": true });
-    p.change(&p.organizer, confirm).await.ok();
+    exec!(
+        &p.db,
+        "UPDATE volunteer_tasks SET starts = 0 WHERE id = $1::uuid",
+        kasse.as_str().unwrap()
+    );
+    let attend = json!({ "type": "attend", "id": entry, "attended": true });
+    p.change(&p.organizer, attend).await.ok();
     assert_eq!(
         p.count("SELECT count(*) FROM event_roles WHERE role <> 'organizer'")
             .await,
@@ -291,15 +296,14 @@ async fn a_guest_confirms_by_mail_gets_no_rights_and_withdraws(db: PgPool) {
     assert_eq!(p.count("SELECT count(*) FROM volunteer_bonuses").await, 0);
 
     // The notes are for who helps. Withdrawing works while the sign-up is closed, but not
-    // once the team confirmed it
+    // once the team noted that they were there
     p.set_open(false).await;
     let mine = p.get("getMine", args.clone()).await;
     assert_eq!(mine["link"], Value::Null);
     assert_eq!(mine["entries"][0]["instructions"], "Notiz Kasse");
     for (own, code) in [(0, Some("volunteers.conflict")), (1, None)] {
         let entry = mine["entries"].as_array().unwrap()[own].clone();
-        let confirmed = entry["confirmed"] == true;
-        assert_eq!(confirmed, own == 0);
+        assert_eq!(entry["attended"] == true, own == 0);
         let args = json!({ "token": token, "entryId": entry["id"] });
         let reply = p.run("withdraw", args, None).await;
         match code {

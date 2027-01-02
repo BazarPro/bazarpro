@@ -73,7 +73,7 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
   // After the bazaar: one seller by transfer, the other one undecided
   runBackend('seed.endEvent', { eventId, hoursAgo: 2 });
   await page.goto(`/events/view/${eventId}/cash`);
-  const card = page.getByRole('region', { name: 'Verkäufer abrechnen' });
+  const card = page.getByRole('region', { name: 'Auszahlungen' });
   await expect(card).toContainText('1 Verkäufer fehlt hier');
   await card.scrollIntoViewIfNeeded();
   await shot(page, 'card');
@@ -87,7 +87,7 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
   await expect(dialog).toContainText('DE•• •••• 3000');
   const undecided = dialog.getByRole('link', { name: 'Nr. 3 · Hanna Händler' });
   const settleHanna = (await undecided.getAttribute('href'))!;
-  await dialog.getByRole('button', { name: 'Alle bar auszahlen' }).click();
+  await dialog.getByRole('button', { name: 'Für diese Verkäufer Barzahlung eintragen' }).click();
   await expect(dialog).toContainText('Nicht in der Datei: 1 bar');
 
   await dialog.getByLabel('Kontoinhaber').fill('Förderverein Kita e. V.');
@@ -121,7 +121,9 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
 
   // Nobody is paid by it, and the seller can no longer change the choice
   await page.goto(`/events/view/${eventId}/cash`);
-  await expect(page.getByText(/^0 von \d+ Verkäufern abgerechnet/)).toBeVisible();
+  await expect(
+    page.getByTestId('cash-band').getByText(/^0 von \d+ Verkäufern abgerechnet/)
+  ).toBeVisible();
   await expect(choice).toContainText('Die Überweisung ist vorbereitet');
 
   // The prints have the second seller only
@@ -137,11 +139,12 @@ test('from the IBAN of a seller to the file for the bank', async ({ page }, test
   );
   expect(pdf.name).toMatch(/^Unterschriftenliste-.*\.pdf$/);
   await page.keyboard.press('Escape');
-  await expect(page.getByText(/^0 von \d+ Verkäufern abgerechnet/)).toBeVisible();
+  await expect(
+    page.getByTestId('cash-band').getByText(/^0 von \d+ Verkäufern abgerechnet/)
+  ).toBeVisible();
 
   // The team changes the second seller to a transfer and settles them as transferred
   await page.goto(settleHanna);
-  await page.getByRole('tab', { name: 'Abrechnung', exact: true }).click();
   await expect(page.getByText('Bekommt das Geld bar')).toBeVisible();
   await page.getByRole('button', { name: 'Ändern', exact: true }).click();
   await dialog.getByRole('radio', { name: /Überweisung/ }).click();

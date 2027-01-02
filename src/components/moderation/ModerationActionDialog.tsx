@@ -105,6 +105,7 @@ function ActionDialog({ request, onClose }: { request: ModerationRequest; onClos
       title={t('moderate.titleWithLabel', { title: t(`${key}.title`), label: request.label })}
       description={t(`${key}.description`)}
       confirmLabel={t(`${key}.confirm`)}
+      destructive={!onlyReport}
       successMessage={t(`${key}.success`)}
       reasonHint={onlyReport ? t('moderate.reasonInternal') : undefined}
       onConfirm={run}

@@ -82,6 +82,8 @@ struct CollectArgs {
     /// What the team saw as due: refused when an item came or went meanwhile
     amount: Decimal,
     method: Method,
+    /// The cash register the money goes into
+    register_id: Option<Id>,
 }
 
 #[derive(Serialize)]
@@ -117,8 +119,8 @@ async fn collect(ctx: &mut Ctx, args: CollectArgs) -> AppResult<Collected> {
     }
     sql_exec!(
         ctx.conn(),
-        "INSERT INTO fee_payments (event_id, user_id, amount, method, created_by)
-         VALUES ($1, $2, $3, $4, $5)",
+        "INSERT INTO fee_payments (event_id, user_id, amount, method, created_by, register_id)
+         VALUES ($1, $2, $3, $4, $5, booking_register($1, $6))",
         event_id,
         seller,
         due,
@@ -126,7 +128,8 @@ async fn collect(ctx: &mut Ctx, args: CollectArgs) -> AppResult<Collected> {
             Method::Cash => "cash",
             Method::Transfer => "transfer",
         },
-        by
+        by,
+        args.register_id.map(|id| id.0)
     );
     ctx.touch(Topic::Event(event_id));
     ctx.touch(Topic::User(seller));

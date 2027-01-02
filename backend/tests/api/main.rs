@@ -10,6 +10,7 @@ mod account_deletion;
 mod auth;
 mod bazaar_alerts;
 mod broadcasts;
+mod cash_registers;
 mod categories;
 mod category_limits;
 mod demo;

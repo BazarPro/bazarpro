@@ -22,7 +22,10 @@
     "demoTools": "Demo-Werkzeuge",
     "demoToolsShortcut": "Demo-Werkzeuge (Strg+K oder ⌘K)",
     "demoMode": "Demo-Modus: Dies ist eine Demonstrationsseite. Es finden keine echten Basare statt.",
-    "scan": "QR-Code scannen"
+    "scan": "QR-Code scannen",
+    "find": "Basare finden",
+    "organize": "Selbst veranstalten",
+    "visitorNav": "Bereiche"
   },
   "theme": {
     "title": "Darstellung",
@@ -86,8 +89,10 @@
     "findBazaars": "Basare finden",
     "find": "Finden",
     "now": "Jetzt dran",
-    "volunteers": "Helferplan",
-    "myBazaars": "Meine Basare"
+    "volunteers": "Helfer",
+    "myBazaars": "Meine Basare",
+    "intake": "Artikel annehmen",
+    "intakeShort": "Annehmen"
   },
   "footer": {
     "tagline": "Second-Hand-Basare ohne Zettelwirtschaft.",
@@ -133,7 +138,7 @@
     "remove": "Bild {{number}} entfernen",
     "processingFailed": "Mindestens ein Bild konnte nicht verarbeitet werden.",
     "drop": "Bild hier ablegen",
-    "choose": "Hochladen oder hierher ziehen",
+    "choose": "Foto hinzufügen",
     "rejected": "Einige Dateien wurden abgelehnt. Erlaubt sind JPG, PNG und WEBP."
   },
   "pagination": {
@@ -315,5 +320,10 @@
     "conflicts_other": "{{count}} Artikel konnten nicht gebucht werden – siehe Abrechnung."
   },
   "dismissNotice": "Hinweis schließen",
-  "breadcrumbs": "Du bist hier"
+  "breadcrumbs": "Du bist hier",
+  "roadmap": {
+    "done": "erledigt",
+    "open": "noch offen",
+    "stillOpen": "Noch offen: {{steps}}"
+  }
 }

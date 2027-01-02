@@ -13,7 +13,9 @@ const TEAM = `/events/view/${BAZAAR}`;
 test('applications of the team', async ({ page }) => {
   await login(page, ORGANIZER, 'organizer');
   await page.goto(TEAM);
-  await expect(page.getByTestId('applications-bar')).toBeVisible();
+  await expect(
+    page.getByTestId('overview-band').getByText('4 Bewerbungen warten auf dich')
+  ).toBeVisible();
   await snap(page, 'applications-overview');
 
   await page.goto(`${TEAM}/applications`);

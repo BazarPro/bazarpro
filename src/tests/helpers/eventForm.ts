@@ -19,7 +19,7 @@ export interface EventFormInput {
 export async function fillEventWizard(page: Page, input: EventFormInput) {
   const next = () => page.getByRole('button', { name: 'Weiter', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Neuen Basar anlegen' })).toBeVisible();
-  await page.getByRole('button', { name: 'Ohne Vorlage weiter' }).click();
+  await page.getByRole('button', { name: /^Ohne Vorlage/ }).click();
 
   // When and where: one day, start and end time (several days only when they differ)
   await expect(page.getByRole('heading', { name: 'Wann und wo?' })).toBeVisible();
@@ -40,6 +40,7 @@ export async function fillEventWizard(page: Page, input: EventFormInput) {
   await expect(page.getByRole('heading', { name: 'Artikel und Verkauf' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Wie wird verkauft?' })).toBeVisible();
   // Without a template every category is allowed: keep only the one asked for
+  await page.getByRole('button', { name: /^Kategorien & Services/ }).click();
   const categorySection = page.locator('section').filter({ hasText: 'Erlaubte Artikelkategorien' });
   await categorySection.getByRole('button', { name: 'Keine', exact: true }).click();
   await categorySection.getByText(input.category, { exact: true }).click();

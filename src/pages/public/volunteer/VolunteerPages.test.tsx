@@ -124,11 +124,17 @@ describe('the personal link of a helper without an account', () => {
     expect(run).toHaveBeenCalledWith('volunteerGuests.confirm', { token: 'xyz' });
   });
 
-  it('withdraws after a question, but not what is already done', async () => {
-    const entry = { ...task('Kasse', 12, 14), variant: null, instructions: '', confirmed: false };
+  it('withdraws after a question, but not what has begun', async () => {
+    const entry = {
+      ...task('Kasse', 12, 14),
+      variant: null,
+      instructions: '',
+      confirmed: true,
+      attended: false,
+    };
     answer = {
       ...mine,
-      entries: [entry, { ...entry, id: 'b', title: 'Aufbau', confirmed: true }],
+      entries: [entry, { ...entry, id: 'b', title: 'Aufbau', starts: 0, attended: true }],
     };
     show('/volunteer/confirm#xyz');
     expect(screen.queryByRole('button', { name: 'Aufbau absagen' })).toBeNull();

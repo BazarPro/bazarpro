@@ -751,6 +751,7 @@ export function MyProductsPage() {
               onFilterCategoryChange={setFilterCategory}
               categories={categoryList}
               filterStatus={effectiveFilterStatus}
+              defaultStatus="available"
               onFilterStatusChange={isEventSelectionMode ? undefined : setFilterStatus}
               sortBy={sortBy}
               onSortChange={setSortBy}
@@ -908,7 +909,7 @@ export function MyProductsPage() {
                     .filter(Boolean)
                     .join(' · ')}
                 >
-                  <Button type="button" onClick={handleEnterEventSelection}>
+                  <Button type="button" variant="outline" onClick={handleEnterEventSelection}>
                     {t('myProducts.editAtEvent')}
                   </Button>
                   <Button type="button" variant="outline" onClick={handleClearEventFilter}>
@@ -924,6 +925,7 @@ export function MyProductsPage() {
                 </Button>
                 <Button
                   type="button"
+                  variant="outline"
                   disabled={!itemsOpenAt(filteredEvent)}
                   onClick={handleCreateProductForEvent}
                 >
@@ -942,9 +944,10 @@ export function MyProductsPage() {
                     action={
                       <Button
                         type="button"
+                        variant="outline"
                         size="sm"
                         onClick={() => setMissingLabelsOpen(true)}
-                        className="max-sm:w-full"
+                        className="h-auto min-h-8 whitespace-normal max-sm:w-full"
                       >
                         {t('myProducts.printMissing')}
                       </Button>

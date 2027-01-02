@@ -1,5 +1,4 @@
 import { Notice } from '../../components/ui/notice';
-import '../marketing/marketing.css';
 import {
   Check,
   ChevronDown,
@@ -21,6 +20,7 @@ import { groupCategories } from '../../shared/categoryTree';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { PageBand } from '../ui/page-band';
 import { BazaarCard, type BazaarCardProps } from './BazaarCard';
 import { APP_CARD_PARTS } from './appCardParts';
 import {
@@ -36,63 +36,35 @@ type Category = Doc<'categories'>;
 const PRIMARY_CONDITIONS = 3;
 
 /**
- * Title, place and filters on a light blue band: the top of the bazaar search, alike for
- * visitors (/bazaars, across the page) and signed-in sellers (/browse-events, as a card).
+ * The question and the search on the blue band, below it the filters: the top of the bazaar
+ * search, alike for visitors (/bazaars, across the page) and signed-in sellers
+ * (/browse-events, as a panel).
  */
 export function BazaarFinderHero<E extends Doc<'events'>>({
   search,
   categories,
   inApp = false,
+  children,
 }: {
   search: BazaarSearchState<E>;
   categories: readonly Category[] | undefined;
-  /** Inside the app frame: a rounded card instead of a band across the page */
+  /** Inside the app frame: a rounded panel instead of a band across the page */
   inApp?: boolean;
+  /** Beside the filters: list or map */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation('events');
   return (
-    <section
-      className={cn(
-        'relative isolate',
-        inApp
-          ? 'overflow-hidden rounded-2xl border bg-gradient-to-b from-primary/10 to-transparent'
-          : 'marketing-intro border-b'
-      )}
-    >
-      {inApp && (
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_90%)]" />
-      )}
-      <div
-        className={cn(
-          inApp
-            ? 'px-4 pb-5 pt-5 sm:px-6 sm:pb-6 sm:pt-8'
-            : 'mx-auto max-w-5xl px-4 pb-5 pt-6 sm:pb-6 sm:pt-14'
-        )}
-      >
-        <h1
-          className={cn(
-            'text-balance font-extrabold',
-            inApp
-              ? 'text-2xl tracking-tight sm:text-4xl'
-              : 'marketing-enter text-3xl tracking-[-0.045em] sm:text-5xl'
-          )}
-        >
-          {!inApp && (
-            <MapPin
-              aria-hidden="true"
-              className="mr-3 inline-block size-[1em] align-[-0.1em] text-primary"
-            />
-          )}
-          {t('finder.title')}
-        </h1>
-        {/* Phones: the field says it already, the results come sooner */}
-        <p className="mt-2 max-w-2xl text-pretty text-lg text-muted-foreground max-sm:hidden">
-          {t('finder.lead')}
-        </p>
-        <BazaarSearchBar search={search} className="mt-4 sm:mt-6" />
-        <BazaarFilters search={search} categories={categories} className="mt-4" />
+    <div>
+      <PageBand bleed={!inApp} title={t('finder.question')}>
+        <BazaarSearchBar search={search} className="mt-5 max-w-3xl" />
+      </PageBand>
+      <div className={cn('pt-5', !inApp && 'mx-auto max-w-5xl px-4')}>
+        <BazaarFilters search={search} categories={categories}>
+          {children}
+        </BazaarFilters>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -149,13 +121,13 @@ export function BazaarSearchBar<E extends Doc<'events'>>({
       <form
         role="search"
         onSubmit={submit}
-        className="flex flex-col gap-2 rounded-2xl border bg-card p-2 shadow-sm sm:flex-row sm:items-center"
+        className="flex flex-col gap-2 rounded-2xl bg-card p-2 text-foreground shadow-sm sm:flex-row sm:items-center"
       >
         <label htmlFor={fieldId} className="sr-only">
           {t('finder.whereOrName')}
         </label>
         <div className="relative min-w-0 flex-1">
-          <MapPin className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-primary" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
           <Input
             id={fieldId}
             value={text}
@@ -164,8 +136,20 @@ export function BazaarSearchBar<E extends Doc<'events'>>({
             list={listId}
             autoComplete="postal-code"
             enterKeyHint="search"
-            className="h-12 pl-11 text-base sm:text-lg"
+            className="h-12 border-transparent bg-transparent pl-11 pr-12 text-base shadow-none sm:text-lg dark:bg-transparent"
           />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full text-primary dark:text-foreground"
+            onClick={findMe}
+            disabled={locating}
+            aria-label={t('finder.myLocation')}
+            title={t('finder.myLocation')}
+          >
+            {locating ? <LoaderCircle className="animate-spin" /> : <LocateFixed />}
+          </Button>
           <datalist id={listId}>
             {suggestions.map((name) => (
               <option key={name} value={name} />
@@ -175,20 +159,7 @@ export function BazaarSearchBar<E extends Doc<'events'>>({
         {/* With large text "Suchen" moves to a line of its own */}
         <div className="flex flex-wrap items-center gap-2">
           <RadiusSelect value={search.radius} onChange={search.setRadius} />
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="size-11 shrink-0"
-            onClick={findMe}
-            disabled={locating}
-            aria-label={t('finder.myLocation')}
-            title={t('finder.myLocation')}
-          >
-            {locating ? <LoaderCircle className="animate-spin" /> : <LocateFixed />}
-          </Button>
           <Button type="submit" size="lg" className="h-11 flex-1 sm:flex-none">
-            <Search />
             {t('finder.search')}
           </Button>
         </div>
@@ -243,11 +214,12 @@ function RadiusSelect({
 export function BazaarFilters<E extends Doc<'events'>>({
   search,
   categories,
-  className,
+  children,
 }: {
   search: BazaarSearchState<E>;
   categories: readonly Category[] | undefined;
-  className?: string;
+  /** At the end of the first line */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation('events');
   const [showAll, setShowAll] = useState(false);
@@ -256,14 +228,14 @@ export function BazaarFilters<E extends Doc<'events'>>({
     [categories]
   );
   return (
-    <div className={cn('space-y-3', className)}>
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <div
           role="radiogroup"
           aria-label={t('finder.when.label')}
-          // Fits a 320 px phone: the three parts share the width there; with large text
-          // the row scrolls instead of pushing the page sideways
-          className="flex w-full overflow-x-auto scroll-edges rounded-full border bg-muted p-0.5 [scrollbar-width:none] min-[400px]:inline-flex min-[400px]:w-auto"
+          // Phones: beside list or map; with large text the row scrolls instead of pushing
+          // the page sideways
+          className="flex min-w-0 overflow-x-auto scroll-edges rounded-full border bg-muted p-0.5 [scrollbar-width:none] max-sm:flex-1"
         >
           {WHEN.map((value) => (
             <button
@@ -273,7 +245,7 @@ export function BazaarFilters<E extends Doc<'events'>>({
               aria-checked={search.when === value}
               onClick={() => search.setWhen(value)}
               className={cn(
-                'flex-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring min-[400px]:flex-none min-[400px]:px-3',
+                'whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring max-sm:flex-1 sm:px-3',
                 search.when === value
                   ? 'bg-card text-foreground shadow-sm ring-1 ring-border dark:bg-primary/25 dark:ring-primary/50'
                   : 'text-muted-foreground hover:text-foreground'
@@ -287,12 +259,13 @@ export function BazaarFilters<E extends Doc<'events'>>({
           <button
             type="button"
             onClick={search.reset}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-sm font-medium text-primary hover:underline"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-sm font-medium text-primary hover:underline max-sm:order-last"
           >
             <X className="size-3.5" />
             {t('finder.reset')}
           </button>
         )}
+        {children && <div className="sm:ml-auto">{children}</div>}
       </div>
       {/* Phones: one row to swipe instead of three that push the results down */}
       <div className="-mx-4 flex gap-2 overflow-x-auto scroll-edges px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
@@ -464,7 +437,9 @@ export function BazaarSearchEmpty<E extends Doc<'events'>>({
         <div className="mt-2 border-t pt-5">
           <p className="font-semibold">{t('finder.organizeTitle')}</p>
           <p className="mb-3 text-sm text-muted-foreground">{t('finder.organizeText')}</p>
-          <Button onClick={onOrganize}>{t('finder.organize')}</Button>
+          <Button variant="outline" onClick={onOrganize}>
+            {t('finder.organize')}
+          </Button>
         </div>
       )}
     </div>
@@ -492,7 +467,7 @@ export function BazaarsWithoutPlace<E extends Doc<'events'>>({
   );
 }
 
-/** A bazaar found, in the app (BazaarCard) */
+/** An own bazaar, in the app (BazaarCard) */
 export function BazaarResultCard(props: BazaarCardProps) {
   return <BazaarCard {...props} parts={APP_CARD_PARTS} />;
 }

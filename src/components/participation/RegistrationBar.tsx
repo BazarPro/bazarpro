@@ -85,7 +85,7 @@ export function RegistrationBar({
           {controls && (
             <div className="flex items-center gap-1 sm:ml-auto">
               <Button
-                variant={controls.open ? 'outline' : 'default'}
+                variant="outline"
                 size="sm"
                 disabled={controls.saving}
                 onClick={() => void controls.toggle()}

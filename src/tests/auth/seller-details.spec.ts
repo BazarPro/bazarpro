@@ -21,7 +21,6 @@ test.beforeAll(() => {
 test.describe.configure({ timeout: 120_000 });
 
 const dialog = (page: Page) => page.getByRole('dialog');
-const tab = (page: Page, name: RegExp) => page.getByRole('tab', { name });
 
 test('the page of a seller, by the list and by a label, and the notes', async ({
   page,
@@ -39,8 +38,7 @@ test('the page of a seller, by the list and by a label, and the notes', async ({
   await expect(page.getByRole('heading', { name: 'Demo Seller', level: 1 })).toBeVisible();
   // The way back is written out
   const trail = page.getByRole('navigation', { name: 'Du bist hier' });
-  await expect(trail.getByRole('link', { name: 'Verkäufer & Helfer' })).toBeVisible();
-  await tab(page, /Infos & Notizen/).click();
+  await expect(trail.getByRole('link', { name: 'Verkäufer', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Teilnahme' })).toBeVisible();
 
   // Both notes, one for the team and one for the seller
@@ -53,9 +51,12 @@ test('the page of a seller, by the list and by a label, and the notes', async ({
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('button', { name: 'Hinweis bearbeiten' })).toBeVisible();
   // Read at the table, too
-  await tab(page, /Abrechnung/).click();
+  const details = page.url();
+  await page.goto(details.replace('/sellers/', '/settle/'));
   await expect(page.getByText('Kiste steht im Nebenraum')).toBeVisible();
 
+  await page.goBack();
+  await expect(page).toHaveURL(details);
   await page.goBack();
   await expect(search).toHaveValue('Demo Seller');
   await expect(row.getByRole('img', { name: 'Notiz vorhanden' })).toBeVisible();

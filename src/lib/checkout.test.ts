@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   _resetAudioContext,
   clearCachedCart,
-  parseAmount,
   deskCommissions,
   deskTakes,
   getCheckoutCartStorageKey,
@@ -13,6 +12,7 @@ import {
   saveCachedCart,
   setCheckoutSoundEnabled,
 } from './checkout';
+import { parseAmount } from './amountText';
 import { commissionOf } from '../shared/commission';
 
 describe('checkout utilities', () => {

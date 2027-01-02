@@ -237,6 +237,10 @@ export function ProductManagementList({
             (tab.value === 'all' || p.status === tab.value) &&
             !(tab.value === 'returned' && onlyAuto && p.autoReturnedAt === undefined)
         );
+        // The newest sale first: "Verkauf korrigieren" at the desk is about the one just booked
+        if (tab.value === 'sold') {
+          filtered.sort((a, b) => (b.sale?.soldAt ?? 0) - (a.sale?.soldAt ?? 0));
+        }
         const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE);
         const paginated = filtered.slice(
           (currentPage - 1) * ITEMS_PER_PAGE,
@@ -680,14 +684,13 @@ function ProductRow({
               {isUndoInventoryActionsEnabled && !isVendorPaid && can('sale') && (
                 <Button
                   variant="ghost"
-                  size="icon"
                   onClick={() => trigger('undoSale')}
                   disabled={disconnected}
                   title={t('list.cancelSale')}
                   aria-label={t('list.cancelSale')}
-                  className="text-destructive hover:bg-danger-soft hover:text-danger-soft-foreground"
+                  className="flex-1 gap-2 text-destructive hover:bg-danger-soft hover:text-danger-soft-foreground"
                 >
-                  <Ban className="h-4 w-4" />
+                  <Ban className="h-4 w-4" /> {t('list.cancelShort')}
                 </Button>
               )}
             </>

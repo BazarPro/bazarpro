@@ -27,7 +27,7 @@ export function SlotsPage() {
         <div className="space-y-4 rounded-xl border bg-card p-8 text-center text-sm">
           <p className="mx-auto max-w-lg text-muted-foreground">{t('slots.offText')}</p>
           {canLead && (
-            <Button asChild>
+            <Button asChild className="h-auto min-h-10 whitespace-normal">
               <Link to={`/events/view/${eventId}/settings?tab=logistics`}>
                 {t('slots.offOpen')}
               </Link>

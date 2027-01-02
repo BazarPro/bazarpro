@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
@@ -11,6 +12,7 @@ import {
   Mail,
   ShoppingCart,
   SlidersHorizontal,
+  Undo2,
   Volume2,
   VolumeX,
   WifiOff,
@@ -42,7 +44,6 @@ import {
   getCheckoutCameraEnabled,
   getCheckoutSoundEnabled,
   getHandScannerEnabled,
-  parseAmount,
   playErrorTone,
   playScanBeep,
   setCheckoutCameraEnabled,
@@ -50,6 +51,7 @@ import {
   setHandScannerEnabled,
   type CartEntry,
 } from '../../../../../lib/checkout';
+import { parseAmount } from '../../../../../lib/amountText';
 import { getUserFacingErrorMessage } from '../../../../../lib/errors';
 import { isNetworkError } from '../../../../../lib/offlineMode';
 import { quickAmounts } from '../../../../../lib/quickAmounts';
@@ -58,6 +60,7 @@ import { SUMUP_MIN_AMOUNT, type SumUpOutcome } from '../../../../../native/sumup
 import { leastCommissionApplies } from '../../../../../shared/commission';
 import { EMAIL_PATTERN } from '../../../../../shared/constants';
 import { resolveEventFeatures } from '../../../../../shared/eventFeatures';
+import { RegisterBar } from '../../../../../components/registers/RegisterBar';
 import { DeskConflicts } from '../components/DeskConflicts';
 import { OfflineCheckoutBanner } from '../components/OfflineCheckoutBanner';
 import { OfflineQueueRefused } from '../components/OfflineQueueRefused';
@@ -103,12 +106,15 @@ export function CashDesk({
   desk,
   fullscreen = false,
   incoming,
+  scanKey,
   emptyAction,
 }: {
   desk: Desk;
   fullscreen?: boolean;
   /** An item from the scanner of the tab bar, once per `key` */
   incoming?: { productId: string; key: string };
+  /** Changes when "Scannen" in the tab bar or the header was tapped: the desk's own camera */
+  scanKey?: string;
   /** Below the hint of the empty cart */
   emptyAction?: ReactNode;
 }) {
@@ -194,6 +200,13 @@ export function CashDesk({
     setCheckoutCameraEnabled(!cameraOn);
     setCameraOn(!cameraOn);
   };
+
+  useEffect(() => {
+    if (!scanKey) return;
+    setCheckoutCameraEnabled(true);
+    setCameraOn(true);
+    setPaying(false);
+  }, [scanKey]);
 
   const refuse = useCallback((text: string) => {
     if (soundEnabledRef.current) playErrorTone();
@@ -387,7 +400,9 @@ export function CashDesk({
   const [confirmOffline, setConfirmOffline] = useState(false);
   // In an ordinary browser tab nothing can be sold without the backend: the desk must not
   // take money it cannot book
-  const blocked = offline.disconnected && !offline.available;
+  const registerMissing = desk.registerMissing ?? false;
+  const offlineBlocked = offline.disconnected && !offline.available;
+  const blocked = offlineBlocked || registerMissing;
   /**
    * A sale sent without an answer, e.g. the connection broke meanwhile: it may be booked.
    * Sent again with the same ID, so the backend answers for the first one.
@@ -820,7 +835,9 @@ export function CashDesk({
           {quickAmounts(due).map((amount) => (
             <Button
               key={amount}
-              variant="outline"
+              // Filled: what stands in "Gegeben"
+              variant={givenAmount === amount ? 'soft' : 'outline'}
+              aria-pressed={givenAmount === amount}
               className="flex-1 px-2"
               onClick={() => setGiven(String(amount))}
             >
@@ -828,7 +845,8 @@ export function CashDesk({
             </Button>
           ))}
           <Button
-            variant="soft"
+            variant={givenAmount === due ? 'soft' : 'outline'}
+            aria-pressed={givenAmount === due}
             className="flex-1 px-2"
             onClick={() =>
               setGiven(
@@ -999,6 +1017,7 @@ export function CashDesk({
         }}
       />
       <OfflineCheckoutBanner {...offline} eventId={eventId} />
+      {!desk.training && <RegisterBar eventId={desk.eventId as Id<'events'>} />}
       {!desk.training && <DeskTimes eventId={desk.eventId} event={event} />}
       {!desk.training && <DeskConflicts eventId={desk.eventId as Id<'events'>} />}
       {offline.refusedWith && offline.pending > 0 && (
@@ -1132,7 +1151,7 @@ export function CashDesk({
               />
               <Button
                 type="submit"
-                variant={manualCode.trim() ? 'default' : 'secondary'}
+                variant={manualCode.trim() ? 'soft' : 'secondary'}
                 size="icon"
                 className="size-10 rounded-xl"
                 disabled={!manualCode.trim()}
@@ -1198,11 +1217,18 @@ export function CashDesk({
                 {lastSale.card && <> {t('checkout.paidByCard')}</>}
                 {/* The change stays in sight after the tap: the helper may still count it out */}
                 {lastSale.change !== null && lastSale.change > 0 && (
-                  <span className="ml-1 font-semibold">
+                  <span className="mt-1 block font-display text-2xl font-extrabold tabular-nums">
                     {t('checkout.changeGiven', { amount: formatPrice(lastSale.change) })}
                   </span>
                 )}
               </p>
+              {eventId && !lastSale.queued && !desk.training && (
+                <Button asChild variant="ghost" size="sm" className="text-current">
+                  <Link to={`/events/view/${eventId}/products?tab=sold`}>
+                    <Undo2 /> {t('checkout.correct')}
+                  </Link>
+                </Button>
+              )}
               {lastSale.proofToken && <ProofAccess token={lastSale.proofToken} />}
             </div>
           )}
@@ -1213,7 +1239,13 @@ export function CashDesk({
               <span className="flex size-16 items-center justify-center rounded-full bg-muted">
                 <ShoppingCart className="h-8 w-8" />
               </span>
-              <p>{t('checkout.empty')}</p>
+              <p>{t(registerMissing ? 'registers.firstChoose' : 'checkout.empty')}</p>
+              {/* On a new phone the camera is off: the way to turn it on must not be an icon only */}
+              {mobile && !cameraOn && !handScanner && !registerMissing && (
+                <Button size="lg" onClick={toggleCamera}>
+                  <Camera /> {t('checkout.cameraOn')}
+                </Button>
+              )}
               {!lastSale && emptyAction}
             </div>
           ) : (
@@ -1315,7 +1347,9 @@ export function CashDesk({
                   </Sheet>
                   {blocked ? (
                     <p className="w-full text-sm text-destructive">
-                      {t('checkout.offline.browserTitle')}
+                      {t(
+                        offlineBlocked ? 'checkout.offline.browserTitle' : 'registers.firstChoose'
+                      )}
                     </p>
                   ) : (
                     !allReady &&

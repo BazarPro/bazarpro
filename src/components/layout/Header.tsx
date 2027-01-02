@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { useState, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useAuthActions } from '../../lib/api/react';
 import { api } from '../../lib/api/functions';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
@@ -42,7 +42,11 @@ import { useCurrentEventId } from '../../hooks/useCurrentEvent';
 import { useEventAccess } from '../../hooks/useEventAccess';
 import { DemoToolsButton } from '../demo/DemoTools';
 import { TeamScanner } from '../scanner/LazyTeamScanner';
+import { useDeskScan } from '../scanner/useDeskScan';
 import type { Id } from '../../lib/api/types';
+import { runtimeConfig } from '../../lib/runtimeConfig';
+import { START_PATHS } from '../../lib/startTargets';
+import { cn } from '../../lib/utils';
 import { splitLocalePrefix } from '../../shared/localizedRoutes';
 
 /** Appearance and language as two compact rows, in the user menu and the visitors' menu. */
@@ -136,6 +140,7 @@ function ScanButton({ eventId }: { eventId: Id<'events'> }) {
   const { t } = useTranslation();
   const { canManage } = useEventAccess(eventId);
   const [open, setOpen] = useState(false);
+  const deskScan = useDeskScan();
   if (!canManage) return null;
   return (
     <>
@@ -143,7 +148,7 @@ function ScanButton({ eventId }: { eventId: Id<'events'> }) {
         variant="ghost"
         size="icon"
         className="hidden lg:inline-flex"
-        onClick={() => setOpen(true)}
+        onClick={deskScan ?? (() => setOpen(true))}
         title={t('header.scan')}
         aria-label={t('header.scan')}
         data-testid="header-scan"
@@ -152,6 +157,39 @@ function ScanButton({ eventId }: { eventId: Id<'events'> }) {
       </Button>
       <TeamScanner eventId={eventId} open={open} onOpenChange={setOpen} />
     </>
+  );
+}
+
+/** Visitors: finding a bazaar, or running one. On phones a line of its own below the logo. */
+function VisitorTabs({ currentPage, className }: { currentPage: string; className?: string }) {
+  const { t } = useTranslation();
+  const localized = useLocalizedPath();
+  const tabs = [
+    { to: localized('/bazaars'), label: t('header.find'), active: currentPage === '/bazaars' },
+    {
+      to: START_PATHS.organizer,
+      label: t('header.organize'),
+      active: currentPage === '/events/new',
+    },
+  ];
+  return (
+    <nav aria-label={t('header.visitorNav')} className={cn('gap-1', className)}>
+      {tabs.map(({ to, label, active }) => (
+        <Link
+          key={to}
+          to={to}
+          aria-current={active ? 'page' : undefined}
+          className={cn(
+            'relative flex min-h-11 items-center justify-center px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+            active
+              ? 'text-foreground after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary'
+              : 'text-muted-foreground hover:text-foreground'
+          )}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -180,6 +218,9 @@ export function Header() {
   const fullWidth = !isVisitorStart && !['/login', '/register'].includes(currentPage);
   const hideAuthButtons = currentPage === '/login' || currentPage === '/register';
 
+  // Only the platform has many bazaars to find, and lets everybody run one
+  const visitorTabs = !user && !hideAuthButtons && runtimeConfig.mode !== 'single';
+
   // The full-screen cash desk brings its own bar
   if (isFullscreenDesk(currentPage)) return null;
 
@@ -196,6 +237,9 @@ export function Header() {
           >
             <BrandLogo />
           </div>
+          {visitorTabs && (
+            <VisitorTabs currentPage={currentPage} className="mr-auto hidden pl-4 md:flex" />
+          )}
 
           {/* Login/Register */}
           {user ? (
@@ -308,6 +352,7 @@ export function Header() {
                 {!hideAuthButtons && (
                   <>
                     <Button
+                      variant="outline"
                       onClick={() => navigate(loginPath(location.pathname + location.search))}
                       data-testid="header-button-login"
                     >
@@ -347,6 +392,12 @@ export function Header() {
             </>
           )}
         </div>
+        {visitorTabs && ['/', '/bazaars'].includes(currentPage) && (
+          <VisitorTabs
+            currentPage={currentPage}
+            className="grid grid-cols-2 border-t px-2 md:hidden"
+          />
+        )}
       </header>
       {/* Only above the start page: next to the sidebar it would push the page down */}
       {isVisitorStart && isDemoMode && (

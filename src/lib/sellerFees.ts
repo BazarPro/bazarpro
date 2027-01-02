@@ -432,6 +432,7 @@ export function describeSellerSchedule(event: SellerConditionsEvent) {
     sellerDates(event, kind).map(({ start, end, place }) => {
       const range = formatBerlinRange(start, end, currentLocale());
       return {
+        kind,
         label,
         value: place ? `${range} (${place})` : range,
         // When it is over, for those who only show what is still to come

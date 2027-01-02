@@ -3,6 +3,7 @@ import {
   CalendarDays,
   Check,
   CircleDot,
+  Clock,
   ChevronRight,
   ExternalLink,
   HandHeart,
@@ -25,6 +26,7 @@ import { useMutation, useQuery } from '../../../lib/api/react';
 import { BAZAAR_SETTINGS, settingOfHash, type BazaarView } from '../../../lib/myBazaarPath';
 import type { SoldSoFar } from '../../../lib/soldSoFar';
 import { formatDateRangeDE } from '../../../lib/utils';
+import { describeSellerSchedule } from '../../../lib/sellerFees';
 import { formatEventPlace } from '../../../shared/eventJsonLd';
 import { BazaarMessages } from './BazaarMessages';
 import { BazaarSales } from './BazaarSales';
@@ -51,6 +53,10 @@ export function BazaarInbox({ bazaar, soFar }: { bazaar: MyBazaar; soFar?: SoldS
   );
   const open = useOpenSettings(bazaar, itemCount);
   const over = event.endDate < Date.now();
+  const schedule =
+    seller && !exclusion
+      ? describeSellerSchedule(event).rows.filter((row) => row.until >= Date.now())
+      : [];
   // Before the bazaar there is nothing to sell yet
   const showsSales =
     !!soFar && (soFar.sold > 0 || (seller && !!itemCount && event.startDate <= Date.now()));
@@ -113,6 +119,19 @@ export function BazaarInbox({ bazaar, soFar }: { bazaar: MyBazaar; soFar?: SoldS
             <span className="min-w-0 [overflow-wrap:anywhere]">{formatEventPlace(event)}</span>
           </span>
         </div>
+        {schedule.length > 0 && (
+          // When to be there: what one opens this page for before the bazaar
+          <ul className="space-y-1.5 rounded-xl border bg-card px-4 py-3">
+            {schedule.map((row) => (
+              <li key={`${row.label} ${row.value}`} className="flex items-start gap-2">
+                <Clock aria-hidden className="mt-1 size-4 shrink-0 text-primary" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <span className="font-semibold">{row.label}:</span> {row.value}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="flex flex-wrap gap-2">
           {seller && (
             <>
@@ -174,7 +193,7 @@ export function BazaarInbox({ bazaar, soFar }: { bazaar: MyBazaar; soFar?: SoldS
           </TabsTrigger>
           <TabsTrigger value="settings">
             <Settings2 aria-hidden className="max-sm:hidden" />
-            {t('seller:inbox.settings')}
+            {t(seller ? 'seller:inbox.settings' : 'seller:inbox.helpingTab')}
             {open.length > 0 && (
               <span className="size-2 rounded-full bg-warning">
                 <span className="sr-only">{t('seller:inbox.open.label')}</span>

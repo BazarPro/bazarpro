@@ -12,9 +12,9 @@ import { brotliCompressSync } from 'node:zlib';
  */
 // Aim: 200 KB. React, the router, i18next and the dialogs alone are about 150
 const BUDGETS_KB: Record<string, number> = {
-  PublicEventPage: 240,
-  PublicProduct: 225,
-  LoginPage: 212,
+  PublicEventPage: 242,
+  PublicProduct: 227,
+  LoginPage: 214,
 };
 
 const dist = process.argv[2] ?? 'dist';

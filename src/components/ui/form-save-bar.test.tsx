@@ -3,13 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { FormSaveBar } from './form-save-bar';
 
 describe('FormSaveBar', () => {
-  it('says all is saved and keeps the main button, paler, without changes', () => {
+  it('says all is saved, without a button that does nothing', () => {
     render(<FormSaveBar dirty={false} saving={false} disabled onSave={vi.fn()} />);
     expect(screen.getByTestId('form-saved')).toHaveTextContent('Alles gespeichert');
-    const save = screen.getByRole('button', { name: 'Speichern' });
-    expect(save).toBeDisabled();
-    // Not grey like a second button: still the action colour
-    expect(save.className).toContain('disabled:bg-primary');
+    expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument();
   });
 
   it('saves a change and discards it only after asking', async () => {

@@ -45,11 +45,16 @@ import {
   Crown,
   Megaphone,
   Landmark,
-  Plus,
+  ChevronDown,
+  ListOrdered,
+  Package,
   Printer,
+  Share2,
+  Tags,
   BadgePercent,
   ScanLine,
   StickyNote,
+  ArrowRight,
 } from 'lucide-react';
 import { cn, formatPrice } from '../../../../lib/utils';
 import type { VendorWithCalculations } from '../../../../lib/api/types';
@@ -62,8 +67,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu';
+import { useShareEvent } from '../../../../hooks/useShareEvent';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
 import { WalkInSellerDialog } from '../../../../components/walkIn/WalkInSellerDialog';
 import { BroadcastDialog } from '../../../../components/broadcasts/BroadcastDialog';
@@ -84,6 +91,7 @@ import { ApplicationsBar } from '../../../../components/applications/Application
 import { RegularsBar } from '../../../../components/regulars/RegularsBar';
 import { SellersWithoutItems } from '../../../../components/sellers/SellersWithoutItems';
 import { SellerInitials } from '../../../../components/sellers/SellerInitials';
+import { intakeStart } from '../../../../lib/intakeTime';
 import { SellerWorkBadges } from '../../../../components/sellers/SellerWorkBadges';
 import { SellerSelectionBar } from '../../../../components/sellers/SellerSelectionBar';
 import { FeeGroupAssignDialog } from '../../../../components/sellers/FeeGroupAssignDialog';
@@ -297,6 +305,21 @@ export function SellerManagementPage() {
   }, [vendors, works, searchTerm, activeFilter, shownGroupFilter, shownRoleFilter, tasksBySeller]);
 
   const sellerCount = (vendors ?? []).filter((v) => v.sells).length;
+  const started = !!event && event.startDate <= now;
+  const ended = !!event && event.endDate < now;
+  const intakeOpen = !event || intakeStart(event) <= now;
+  const printList = async () => {
+    if (!event || !vendors) return;
+    try {
+      const { downloadSellerList } = await import('../../../../lib/sellerListPdf');
+      await downloadSellerList(
+        event,
+        vendors.filter((v) => v.sells)
+      );
+    } catch (error) {
+      toast.error(getUserFacingErrorMessage(error));
+    }
+  };
   const openBroadcast = (audience: BroadcastAudience) => {
     setBroadcastAudience(audience);
     setBroadcastOpen(true);
@@ -320,6 +343,7 @@ export function SellerManagementPage() {
     setSelectedIds(new Set());
   };
 
+  const share = useShareEvent(eventId as Id<'events'>, event?.title ?? '');
   const openSeller = (vendorId: Id<'users'>) => {
     sessionStorage.setItem(LAST_SELLER, vendorId);
     navigate(sellerPath(eventId!, vendorId));
@@ -423,78 +447,107 @@ export function SellerManagementPage() {
             {canBroadcast && (
               <Button
                 variant="outline"
-                className="gap-2"
+                className="gap-2 max-sm:hidden"
                 onClick={() => openBroadcast('all')}
-                aria-label={t('sellers.broadcast')}
               >
-                <Megaphone className="h-4 w-4" />
-                <span className="max-sm:sr-only">{t('sellers.broadcast')}</span>
+                <Megaphone className="h-4 w-4" /> {t('sellers.broadcast')}
               </Button>
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="gap-2" aria-label={t('sellers.print')}>
-                  <Printer className="h-4 w-4" />
-                  <span className="max-sm:sr-only">{t('sellers.print')}</span>
+                <Button variant="outline">
+                  <Printer className="max-sm:hidden" />
+                  <span className="max-sm:hidden">{t('sellers.print')}</span>
+                  {/* Phones: the message is in here too, icons alone would be a riddle */}
+                  <span className="sm:hidden">{t('sellers.more')}</span>
+                  <ChevronDown className="opacity-60" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  title={t('sellers.allLabelsHint')}
-                  onSelect={() => setAllLabelsOpen(true)}
-                >
-                  {t('sellers.allLabels')}
+              <DropdownMenuContent align="end" className="max-w-xs">
+                {canBroadcast && (
+                  <DropdownMenuItem className="sm:hidden" onSelect={() => openBroadcast('all')}>
+                    <Megaphone /> {t('sellers.broadcast')}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onSelect={() => setAllLabelsOpen(true)}>
+                  <Tags />{' '}
+                  <Choice title={t('sellers.allLabels')} text={t('sellers.allLabelsHint')} />
                 </DropdownMenuItem>
                 {sortSheetSellers.length > 0 && (
                   <DropdownMenuItem
-                    title={t('sellers.sortSheetsHint')}
                     onSelect={() =>
                       void downloadSortSheets(sortSheetSellers, t('sellers.sortClashNote')).catch(
                         (e: unknown) => toast.error(getUserFacingErrorMessage(e))
                       )
                     }
                   >
-                    {t('sellers.sortSheets')}
+                    <Package />
+                    <Choice title={t('sellers.sortSheets')} text={t('sellers.sortSheetsHint')} />
+                  </DropdownMenuItem>
+                )}
+                {event && (
+                  <DropdownMenuItem onSelect={() => void printList()}>
+                    <ListOrdered />
+                    <Choice title={t('sellers.printList')} text={t('sellers.printListHint')} />
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
-            {(can('intake') || canManageHelpers) && (
+            {ended && can('payout') && (
+              <Button
+                asChild
+                // Yellow only while somebody is still to be settled
+                variant={counts.payout > 0 && !selecting ? 'default' : 'outline'}
+                className="max-sm:flex-1"
+              >
+                <Link to={`/events/view/${eventId}/settle`}>
+                  {t('cash.settleNow')} <ArrowRight />
+                </Link>
+              </Button>
+            )}
+            {!ended && (can('intake') || canManageHelpers) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button className="gap-2 max-sm:flex-1">
-                    <Plus className="h-4 w-4" /> {t('sellers.add')}
+                  <Button
+                    // The next step only before the start; while selecting it is in the bar below
+                    variant={selecting || started ? 'outline' : 'default'}
+                    className="max-sm:flex-1"
+                  >
+                    <UserPlus /> {t(canManageHelpers ? 'sellers.inviteMenu' : 'sellers.add')}
+                    <ChevronDown className="opacity-60" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent align="end" className="max-w-xs">
+                  {canManageHelpers && (
+                    <>
+                      <DropdownMenuItem onSelect={() => setInviteOpen(true)}>
+                        <Mail />
+                        <Choice title={t('sellers.invite')} text={t('sellers.inviteHint')} />
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => navigate(`/events/view/${eventId}/regulars`)}
+                      >
+                        <History />
+                        <Choice title={t('sellers.regulars')} text={t('sellers.regularsHint')} />
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => void share()}>
+                        <Share2 />
+                        <Choice title={t('sellers.shareLink')} text={t('sellers.shareLinkHint')} />
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setHelperPickerOpen(true)}>
+                        <ShieldCheck />
+                        <Choice title={t('sellers.addHelper')} text={t('sellers.addHelperHint')} />
+                      </DropdownMenuItem>
+                    </>
+                  )}
                   {can('intake') && (
-                    <DropdownMenuItem
-                      disabled={!!event && event.endDate < Date.now()}
-                      onSelect={() => setWalkInDialogOpen(true)}
-                    >
-                      <UserPlus className="mr-2 h-4 w-4" /> {t('sellers.walkIn')}
-                    </DropdownMenuItem>
-                  )}
-                  {canManageHelpers && (
-                    <DropdownMenuItem onSelect={() => setHelperPickerOpen(true)}>
-                      <ShieldCheck className="mr-2 h-4 w-4" /> {t('sellers.addHelper')}
-                    </DropdownMenuItem>
-                  )}
-                  {canManageHelpers && (
-                    <DropdownMenuItem
-                      disabled={!!event && event.endDate < Date.now()}
-                      onSelect={() => setInviteOpen(true)}
-                    >
-                      <Mail className="mr-2 h-4 w-4" /> {t('sellers.invite')}
-                    </DropdownMenuItem>
-                  )}
-                  {canManageHelpers && (
-                    <DropdownMenuItem
-                      disabled={!!event && event.endDate < Date.now()}
-                      onSelect={() => navigate(`/events/view/${eventId}/regulars`)}
-                    >
-                      <History className="mr-2 h-4 w-4" /> {t('sellers.regulars')}
-                    </DropdownMenuItem>
+                    <>
+                      <DropdownMenuSeparator className="first:hidden" />
+                      <DropdownMenuItem onSelect={() => setWalkInDialogOpen(true)}>
+                        <UserPlus />
+                        <Choice title={t('sellers.walkIn')} text={t('sellers.walkInHint')} />
+                      </DropdownMenuItem>
+                    </>
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -598,7 +651,7 @@ export function SellerManagementPage() {
           )}
           <div className="flex w-full gap-2 sm:w-auto">
             <SearchInput
-              className="min-w-0 flex-1 sm:w-56 sm:flex-none"
+              className="min-w-0 flex-1 sm:w-72 sm:flex-none"
               placeholder={t(showData ? 'sellers.search' : 'sellers.searchName')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -749,7 +802,13 @@ export function SellerManagementPage() {
                         </TableCell>
                       )}
                       <TableCell className="whitespace-normal">
-                        {!helpsOnly(v) && <SellerWorkBadges vendor={v} work={works.get(v._id)!} />}
+                        {!helpsOnly(v) && (
+                          <SellerWorkBadges
+                            vendor={v}
+                            work={works.get(v._id)!}
+                            intakeOpen={intakeOpen}
+                          />
+                        )}
                       </TableCell>
                       {showRoles && (
                         <TableCell
@@ -855,7 +914,12 @@ export function SellerManagementPage() {
                       )}
                       <div>
                         <div className="text-xs text-muted-foreground">{t('sellers.status')}</div>
-                        <SellerWorkBadges vendor={v} work={works.get(v._id)!} className="mt-1" />
+                        <SellerWorkBadges
+                          vendor={v}
+                          work={works.get(v._id)!}
+                          intakeOpen={intakeOpen}
+                          className="mt-1"
+                        />
                       </div>
                     </div>
                   )}
@@ -955,5 +1019,15 @@ export function SellerManagementPage() {
         onActionChange={setHelperAction}
       />
     </div>
+  );
+}
+
+/** An entry of the menus on top: what it is, and one line what for */
+function Choice({ title, text }: { title: string; text: string }) {
+  return (
+    <span className="flex min-w-0 flex-col">
+      {title}
+      <span className="text-xs text-muted-foreground">{text}</span>
+    </span>
   );
 }

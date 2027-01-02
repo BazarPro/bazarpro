@@ -29,7 +29,7 @@ test('an invited helper joins without selling and sees only what they may do', a
   const { eventId, title } = createShowcase(testInfo, 'HelperOnly');
   await login(page, ORGANIZER);
   await page.goto(`/events/view/${eventId}/sellers`);
-  await page.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+  await page.getByRole('button', { name: 'Einladen', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Per E-Mail einladen' }).click();
   await details(page).getByLabel('E-Mail-Adresse').fill(OTHER_BUYER);
   await details(page)
@@ -61,7 +61,7 @@ test('an invited helper joins without selling and sees only what they may do', a
   await expect(row).not.toContainText(/Nr\.|€/);
   await row.click();
   await expect(page.getByText('Hilft mit, verkauft nicht')).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Abrechnung' })).toHaveCount(0);
+  await expect(page.getByTestId('all-items')).toHaveCount(0);
 
   // Only the cash desk from now on
   await page.getByRole('button', { name: /^Weitere Aktionen für/ }).click();
@@ -74,14 +74,14 @@ test('an invited helper joins without selling and sees only what they may do', a
   await expectToast(page, /^Rechte von .* gespeichert/);
   await expect(helper.getByText('Deine Aufgaben: Kasse.')).toBeVisible();
   const steps = helper.getByRole('navigation', { name: 'So läuft dein Basar' });
-  await expect(steps.getByRole('link', { name: /An der Kasse verkaufen/ })).toBeVisible();
-  await expect(steps.getByRole('link', { name: /Artikel annehmen|Werbung|Abrechnen/ })).toHaveCount(
+  await expect(steps.getByRole('link', { name: /Verkauf\b.*:/ })).toBeVisible();
+  await expect(steps.getByRole('link', { name: /(Annahme|Werbung|Abrechnung)\b.*:/ })).toHaveCount(
     0
   );
   await helper.goto(`/events/view/${eventId}/sellers`);
-  await expect(helper.getByRole('heading', { name: 'Verkäufer & Helfer' })).toBeVisible();
+  await expect(helper.getByRole('heading', { name: 'Verkäufer', exact: true })).toBeVisible();
   await expect(helper.getByRole('button', { name: 'Drucken' })).toBeVisible();
-  await expect(helper.getByRole('button', { name: 'Hinzufügen', exact: true })).toHaveCount(0);
+  await expect(helper.getByRole('button', { name: /^(Hinzufügen|Einladen)$/ })).toHaveCount(0);
 
   // Selling is a second step, the normal way: the number comes with it
   await helper.goto(`/public-events/${eventId}`);

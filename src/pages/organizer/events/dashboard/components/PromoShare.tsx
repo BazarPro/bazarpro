@@ -34,12 +34,14 @@ export function PromoShare({
   makeFile,
   url,
   text,
+  onShared,
 }: {
   /** The file of the current format, made when needed */
   makeFile: () => Promise<File>;
   url: string;
   /** Text to go with the link, e.g. "Kinderbasar am Samstag" */
   text: string;
+  onShared?: () => void;
 }) {
   const { t } = useTranslation('organizer');
   const [busy, setBusy] = useState(false);
@@ -55,6 +57,7 @@ export function PromoShare({
       } else {
         await navigator.share({ files: [file], title: text, text: `${text}\n${url}` });
       }
+      onShared?.();
     } catch (error) {
       // Closing the share sheet is no error
       if ((error as Error)?.name !== 'AbortError') toast.error(t('promo.share.failed'));
@@ -65,6 +68,7 @@ export function PromoShare({
 
   const copy = async () => {
     await navigator.clipboard.writeText(url);
+    onShared?.();
     toast.success(t('promo.share.copied'));
   };
 
@@ -115,7 +119,7 @@ export function PromoShare({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {links.map(({ id, label, icon: Icon, href }) => (
-          <DropdownMenuItem key={id} asChild>
+          <DropdownMenuItem key={id} asChild onSelect={onShared}>
             <a href={href} target="_blank" rel="noopener noreferrer">
               <Icon className="size-4 mr-2" />
               {label}

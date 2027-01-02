@@ -61,7 +61,7 @@ test('a self-declared fee group is chosen at registration and checked at the int
   await expect(organizer.getByText('1 Selbstauskunft ist noch nicht geprüft')).toBeVisible();
   const row = organizer.getByRole('row', { name: /Vereinsmitglieder · prüfen/ });
   await row.click();
-  // The details name it as an open step, which leads to the items page
+  // The details name it as an open step, which leads to the intake
   await organizer.getByRole('link', { name: 'Nachweis für „Vereinsmitglieder“ prüfen' }).click();
   const check = organizer.getByTestId('fee-group-check');
   await expect(check).toContainText('Ermäßigt: Vereinsmitglieder – Nachweis prüfen');
@@ -76,6 +76,7 @@ test('a self-declared fee group is chosen at registration and checked at the int
   // The seller's "…" menu changes the group, here back to no group
   const badge = organizer.getByTitle('Gebührengruppe', { exact: true });
   await expect(badge).toHaveText('Vereinsmitglieder');
+  await organizer.getByRole('button', { name: 'Zurück', exact: true }).click();
   await organizer.getByRole('button', { name: /^Weitere Aktionen für / }).click();
   await organizer.getByRole('menuitem', { name: 'Gebührengruppe zuordnen' }).click();
   await organizer.getByRole('menuitemradio', { name: 'Keine Gruppe' }).click();

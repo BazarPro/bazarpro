@@ -39,7 +39,9 @@ export function InfoTip({
     );
     // Above when there is little room below, e.g. next to the sticky buttons
     const above = window.innerHeight - rect.bottom < 180 && rect.top > 180;
-    setPosition({ top: above ? rect.top - 6 : rect.bottom + 6, left, above });
+    // Whole pixels: in between, the text is blurred and jumps by one after the animation
+    const top = Math.round(above ? rect.top - 6 : rect.bottom + 6);
+    setPosition({ top, left: Math.round(left), above });
   }, []);
 
   useEffect(() => {
@@ -71,6 +73,8 @@ export function InfoTip({
         aria-label={label ?? t('moreInfo')}
         aria-describedby={open ? id : undefined}
         aria-expanded={open}
+        // Found by the search in the settings, also while the explanation is closed
+        data-hint={typeof children === 'string' ? children : undefined}
         // Inside a label a click would toggle its checkbox
         onClick={(event) => {
           event.preventDefault();
@@ -85,7 +89,8 @@ export function InfoTip({
           setPinned(false);
         }}
         className={cn(
-          'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground/80 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          // The edge around it can be tapped as well: 20 px are too few for a finger
+          "relative after:absolute after:-inset-y-3 after:-left-3 after:right-0 after:content-[''] inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground/80 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           open && 'bg-primary/10 text-primary',
           className
         )}
@@ -104,7 +109,7 @@ export function InfoTip({
               width: Math.min(WIDTH, window.innerWidth - 2 * MARGIN),
             }}
             className={cn(
-              'pointer-events-none fixed z-[100] rounded-lg border bg-popover px-3 py-2 text-xs font-normal leading-relaxed text-popover-foreground shadow-lg animate-in fade-in zoom-in-95 duration-150',
+              'pointer-events-none fixed z-[100] rounded-lg border bg-popover px-3 py-2 text-xs font-normal leading-[1.3125rem] text-popover-foreground shadow-lg animate-in fade-in zoom-in-95 duration-150',
               position.above && '-translate-y-full'
             )}
           >

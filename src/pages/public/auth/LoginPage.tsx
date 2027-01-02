@@ -273,9 +273,6 @@ export function LoginPage() {
               }}
             />
           )}
-          <div className="mb-3 sm:mb-6">
-            <OAuthButtons returnTo={returnTo} disabled={!isLoginEnabled || isSubmitting} />
-          </div>
           <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-6" data-testid="form-login">
             <div className="space-y-2" data-testid="field-login-email">
               <Label htmlFor="email">{t('email')}</Label>
@@ -326,6 +323,7 @@ export function LoginPage() {
               {showReactivation ? t('login.reactivate') : t('login.submit')}
             </Button>
           </form>
+          <OAuthButtons returnTo={returnTo} disabled={!isLoginEnabled || isSubmitting} />
 
           {isRegistrationEnabled && (
             <div className="mt-4 text-center text-sm sm:mt-6" data-testid="div-login-register">

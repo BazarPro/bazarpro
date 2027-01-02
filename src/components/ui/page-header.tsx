@@ -4,7 +4,8 @@ import { BackButton } from '../navigation/BackButton';
 import { Breadcrumbs, type Crumb } from '../navigation/Breadcrumbs';
 
 /**
- * Title of a page, with its actions on the right. A page that is not in the side menu has an
+ * Title of a page, with its actions on the right: for lists, settings and forms. Pages with
+ * one thing due now open with a `PageBand` instead. A page that is not in the side menu has an
  * arrow back in front of it, one below another page also the way there (`trail`).
  */
 export function PageHeader({
@@ -30,7 +31,9 @@ export function PageHeader({
   const above = back ?? trail?.at(-1)?.to;
   const heading = (
     <div className="min-w-0">
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+      <h1 className="text-[1.625rem] font-extrabold leading-tight tracking-tight sm:text-[2rem]">
+        {title}
+      </h1>
       {description && <div className="mt-1 text-muted-foreground">{description}</div>}
     </div>
   );

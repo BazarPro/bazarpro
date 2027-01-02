@@ -12,7 +12,7 @@ import { addToCachedCart, productIdFromCode } from '../../lib/checkout';
 import { isNetworkError } from '../../lib/offlineMode';
 import { pickupTokenFromCode } from '../../lib/pickupPass';
 import { usePendingChanges } from '../../lib/pendingChanges';
-import { sellerPath } from '../../lib/sellerPath';
+import { sellerPath, type SellerView } from '../../lib/sellerPath';
 import { trainingItemOf } from '../../lib/trainingLabels';
 import { resolveEventFeatures } from '../../shared/eventFeatures';
 import { slotCodeOf } from '../../shared/timeSlots';
@@ -42,11 +42,14 @@ export function TeamScanner({
   open,
   onOpenChange,
   onSeller,
+  sellerView,
 }: {
   eventId: Id<'events'>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSeller?: (sellerId: Id<'users'>) => void;
+  /** What a scanned ID opens; the page of the seller by default */
+  sellerView?: SellerView;
 }) {
   const { t } = useTranslation('organizer');
   const client = useApiClient();
@@ -76,7 +79,7 @@ export function TeamScanner({
   const changes = usePendingChanges(eventId);
   const scanned = scannedId ? products?.find((product) => product._id === scannedId) : undefined;
   // Scanned on the page of the item's seller: the desk leads back there
-  const openSellerId = location.pathname.split('/sellers/')[1];
+  const openSellerId = location.pathname.split(/\/(?:sellers|intake|settle)\//)[1];
   const busy = useRef(false);
   const lastScan = useRef<{ code: string; at: number } | null>(null);
 
@@ -121,7 +124,7 @@ export function TeamScanner({
       return;
     }
     finish(
-      sellerPath(eventId, id),
+      sellerPath(eventId, id, sellerView),
       t('products.sellerFound', {
         name: name ?? vendors?.find((vendor) => vendor._id === id)?.name ?? '',
       })
@@ -318,6 +321,7 @@ export function TeamScanner({
             <Button
               type="submit"
               size="icon"
+              variant="secondary"
               className="shrink-0"
               aria-label={t('scanner.process')}
             >

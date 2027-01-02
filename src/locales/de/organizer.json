@@ -51,9 +51,8 @@
     "saveFailed": "Basar konnte nicht gespeichert werden",
     "notFound": "Basar nicht gefunden",
     "newTitle": "Neuen Basar anlegen",
-    "template": "Wie beim letzten Mal?",
     "templateHint": "Einstellungen, Bild, Team und Stammverkäufer kommen mit.",
-    "chooseTemplate": "Basar wählen…",
+    "chooseTemplate": "Einen anderen wiederholen",
     "creationDisabled": "Die Erstellung neuer Basare ist derzeit deaktiviert.",
     "running": "Der Basar läuft: Datum, Provision und Sichtbarkeit sind bis zum Ende gesperrt.",
     "locked": "Gesperrt",
@@ -73,7 +72,9 @@
     "cityRequired": "Bitte gib zur Postleitzahl auch den Ort an",
     "addressTooLong": "Zu lang",
     "feeCapMax": "Höchstens 10.000 €",
-    "registeredMaxFeeCap": "Verkäufer sind angemeldet: höchstens {{fee}} €"
+    "registeredMaxFeeCap": "Verkäufer sind angemeldet: höchstens {{fee}} €",
+    "repeatLast": "Letzten Basar wiederholen",
+    "withTemplate": "Neu mit Vorlage"
   },
   "basic": {
     "title": "Grundinformationen",
@@ -172,7 +173,8 @@
     "selectNone": "Keine",
     "chosenAll": "alle",
     "chosenSome": "{{count}} von {{total}}",
-    "chosenSummary": "{{count}} von {{total}} Hauptkategorien gewählt"
+    "chosenSummary": "{{count}} von {{total}} Hauptkategorien gewählt",
+    "foldedHint": "Hier grenzt du ein, was Verkäufer anbieten dürfen."
   },
   "contact": {
     "title": "Kontakt & Finanzen",
@@ -216,7 +218,6 @@
     "photosOptional": "Artikel ohne Foto erlauben",
     "volunteerPlan": "Helferplan",
     "volunteerPlanText": "Plane Schichten und Mitbringlisten. Verkäufer tragen sich unter „Meine Basare“ selbst ein. Der Helferplan steht danach im Menü des Basars. Ausschalten geht nur, solange niemand eingetragen ist.",
-    "volunteerPlanOff": "Der Helferplan ist für diesen Basar ausgeschaltet. Mit ihm planst du Schichten und Mitbringlisten, für die sich Verkäufer selbst eintragen.",
     "volunteerPlanOpen": "In den Einstellungen einschalten",
     "photosOptionalText": "Verkäufer müssen nicht jedes Teil fotografieren – sinnvoll bei vielen kleinen Artikeln wie auf einem Kinderbasar. Artikel ohne Foto zeigen ein Platzhalterbild.",
     "donations": "Restware spenden",
@@ -511,26 +512,29 @@
     "sending": "Wird gesendet…",
     "resubmitConfirm": "Ja, erneut einreichen",
     "reviewText": "Sobald wir ihn freigegeben haben, ist er für alle sichtbar.",
-    "publicView": "Öffentliche Ansicht",
     "participants": "Teilnehmer",
     "steps": {
       "title": "So läuft dein Basar",
-      "sellers": "Verkäufer anmelden lassen",
+      "sellers": "Verkäufer",
       "sellersText_one": "{{count}} Verkäufer angemeldet",
       "sellersText_other": "{{count}} Verkäufer angemeldet",
-      "intake": "Artikel annehmen",
+      "intake": "Annahme",
       "intakeWaiting_one": "{{count}} Artikel wartet auf die Annahme",
       "intakeWaiting_other": "{{count}} Artikel warten auf die Annahme",
       "intakeText_one": "{{count}} Artikel angemeldet",
       "intakeText_other": "{{count}} Artikel angemeldet",
-      "sale": "An der Kasse verkaufen",
+      "sale": "Verkauf",
       "saleText": "{{sold}} von {{total}} Artikeln verkauft",
-      "settle": "Abrechnen und auszahlen",
+      "settle": "Abrechnung",
       "settleText": "{{settled}} von {{total}} Verkäufern abgerechnet",
       "settleNothing": "Niemand hat Umsatz oder Gebühren abzurechnen",
-      "promote": "Werbung machen",
+      "promote": "Werbung",
       "promoteText": "Plakate, Flyer und Bilder für Social Media erstellen",
-      "promoteDone": "Werbematerial erstellt – jederzeit anpassen und teilen"
+      "promoteDone": "Werbematerial erstellt – jederzeit anpassen und teilen",
+      "helpers": "Helfer",
+      "helpersMissing_one": "{{count}} fehlt noch",
+      "helpersMissing_other": "{{count}} fehlen noch",
+      "helpersDone": "Niemand fehlt"
     },
     "next": {
       "eyebrow": "Dein nächster Schritt",
@@ -540,11 +544,9 @@
       "sale": "Kasse öffnen",
       "settle": "Abrechnung öffnen",
       "allDone": "Alles erledigt – danke fürs Organisieren!",
-      "alsoOpen": "Noch offen aus früheren Schritten",
       "now": "Jetzt dran",
       "position": "Schritt {{position}} von {{total}}"
     },
-    "volunteersTile": "Helferplan",
     "again": {
       "title": "Bereit für den nächsten?",
       "text": "Einstellungen, Team und Stammverkäufer kommen mit, du wählst nur den neuen Termin.",
@@ -570,14 +572,12 @@
     "conflictsReadOnly": "Als erledigt markieren kann das der Veranstalter oder wer auszahlen darf."
   },
   "overview": {
-    "figures": "Zahlen zum Basar",
     "places": "Plätze belegt",
     "sellers": "Verkäufer",
     "items": "Artikel angemeldet",
     "helpers": "Helfer fehlen",
     "accepted": "Angenommen",
     "waiting": "Fehlen noch",
-    "including": "davon {{parts}}",
     "rejected": "{{count}} abgelehnt",
     "returned": "{{count}} zurückgegeben",
     "donated": "{{count}} gespendet",
@@ -588,10 +588,7 @@
     "unassigned_one": "+ {{count}} einzelner Artikel",
     "unassigned_other": "+ {{count}} einzelne Artikel",
     "toDonate_one": "{{count}} als Spende freigegeben",
-    "toDonate_other": "{{count}} als Spende freigegeben",
-    "toReturn": "Artikel zur Rückgabe",
-    "toSettle": "Offene Verkäufer",
-    "toTransfer": "+ {{count}} per Überweisung"
+    "toDonate_other": "{{count}} als Spende freigegeben"
   },
   "settingsPage": {
     "deleted": "Basar gelöscht",
@@ -606,9 +603,14 @@
     "reviewing": "Dein Basar wird geprüft. Das sollte nicht lange dauern – bitte hab einen Moment Geduld.",
     "delete": "Basar löschen",
     "deleteTitle": "Basar löschen",
-    "deleteText": "Diese Aktion kann nicht rückgängig gemacht werden. Alle Daten des Basars werden dauerhaft gelöscht.",
-    "deleteConfirm": "Löschen",
-    "deleteHint": "Alle Daten des Basars werden dauerhaft gelöscht. Das lässt sich nicht rückgängig machen."
+    "deleteConfirm": "Endgültig löschen",
+    "deleteHint": "Alle Daten des Basars werden dauerhaft gelöscht. Das lässt sich nicht rückgängig machen.",
+    "search": "Einstellung suchen",
+    "searchPlaceholder": "Einstellung suchen, z. B. Rabatt",
+    "searchNone": "Keine Einstellung zu „{{query}}“ gefunden.",
+    "deleteAsk": "„{{title}}“ löschen?",
+    "deleteCounts": "{{sellers}} und {{items}} werden mit gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteSales": "Das geht nicht mehr, weil schon etwas verkauft wurde."
   },
   "summary": {
     "active": "aktiv",
@@ -680,7 +682,7 @@
     "helperAdded": "{{name}} wurde als Helfer hinzugefügt",
     "actionFailed": "Aktion fehlgeschlagen",
     "unknownError": "Unbekannter Fehler",
-    "title": "Verkäufer & Helfer",
+    "title": "Verkäufer",
     "broadcast": "Nachricht an Verkäufer",
     "walkIn": "Verkäufer ohne Konto",
     "search": "Name, E-Mail oder Nummer",
@@ -783,14 +785,15 @@
     },
     "regulars": "Stammverkäufer einladen",
     "work": {
-      "intake": "Annahme: {{count}}",
+      "intake": "Noch abzugeben: {{count}}",
       "fee": "Gebühr: {{amount}} €",
       "return": "Rückgabe: {{count}}",
-      "payOut": "Bar: {{amount}} €",
+      "payOut": "Bekommt bar: {{amount}} €",
       "collect": "Zahlt noch: {{amount}} €",
       "settle": "Abrechnung offen",
       "transfer": "Überweisung: {{amount}} €",
-      "onTheWay": "Überweisung läuft: {{amount}} €"
+      "onTheWay": "Überweisung läuft: {{amount}} €",
+      "announced": "Angemeldet: {{count}}"
     },
     "filter": {
       "label": "Nach offenen Aufgaben filtern",
@@ -806,7 +809,17 @@
       "transferHint": "Dieses Geld kommt per Überweisung. Zahle hier nichts bar aus."
     },
     "settled": "Abgerechnet",
-    "onSale": "Im Verkauf"
+    "onSale": "Im Verkauf",
+    "inviteMenu": "Einladen",
+    "inviteHint": "Verkäufer oder Helfer, einzeln oder viele auf einmal",
+    "regularsHint": "Wer bei deinen früheren Basaren dabei war",
+    "shareLink": "Link teilen",
+    "shareLinkHint": "Offen für alle, zum Beispiel in einer Gruppe",
+    "addHelperHint": "Rechte in der App für jemanden, der schon dabei ist",
+    "walkInHint": "Steht am Tisch und hat kein Handy dabei",
+    "printList": "Verkäuferliste",
+    "printListHint": "Nummer, Name und Zahl der Artikel zum Abhaken",
+    "more": "Mehr"
   },
   "settle": {
     "seller": "Verkäufer",
@@ -847,11 +860,8 @@
     "payout": "Auszahlung",
     "notHandedIn_one": "{{count}} angemeldeter Artikel wurde nie abgegeben und bleibt bei der Abrechnung außen vor.",
     "notHandedIn_other": "{{count}} angemeldete Artikel wurden nie abgegeben und bleiben bei der Abrechnung außen vor.",
-    "finish": "Abrechnung abschließen",
     "confirmTitle": "Abrechnung für {{name}}",
-    "returnedItems": "{{count}} unverkaufte Artikel zurückgegeben",
     "saving": "Wird gespeichert…",
-    "done": "Erledigt, abschließen",
     "feeCap": "Gebühren-Deckel",
     "rounding": "Die Provision wird für jeden Artikel einzeln berechnet und auf den Cent gerundet. Die Summe kann deshalb um ein paar Cent vom Prozentsatz des Gesamtbetrags abweichen.",
     "commissionGroup": "Provision ({{percent}} %, {{group}})",
@@ -877,7 +887,19 @@
     "transferredText": "Bestätige das nur, wenn das Geld schon von deinem Konto abgegangen ist. Danach steht {{name}} nicht mehr in der nächsten Datei für die Bank.",
     "transferredConfirm": "Ja, ist überwiesen",
     "returnNow_one": "{{count}} Artikel zurückgegeben",
-    "returnNow_other": "Alle {{count}} Artikel zurückgegeben"
+    "returnNow_other": "Alle {{count}} Artikel zurückgegeben",
+    "finishPayOut": "Ja, {{amount}} € ausgezahlt",
+    "finishCollect": "Ja, {{amount}} € kassiert",
+    "finishNothing": "Alles zurückgegeben",
+    "madeOf_one": "{{count}} Artikel verkauft für {{amount}} €",
+    "madeOf_other": "{{count}} Artikel verkauft für {{amount}} €",
+    "whatSold": "Verkaufte Artikel und Abzüge",
+    "tickText": "Nimm den Haken weg, wenn etwas fehlt oder hierbleibt.",
+    "whyNot": "Warum geht „{{title}}“ nicht zurück?",
+    "staysAsDonation": "Bleibt als Spende",
+    "notThere": "Nicht auffindbar",
+    "takenOff": "Abzüge: {{amount}} €",
+    "hasAlready": "Schon direkt vom Käufer erhalten: {{amount}} €"
   },
   "cash": {
     "title": "Abrechnung",
@@ -929,10 +951,15 @@
     "pendingTransfer": "davon {{amount}} € per Überweisung, nicht bar",
     "rounding": "Auszahlungen gerundet",
     "prepaidToAccount": "Artikelgebühren auf deinem Konto",
-    "prepaidCash": "Artikelgebühren bei der Abgabe kassiert"
+    "prepaidCash": "Artikelgebühren bei der Abgabe kassiert",
+    "bandTitle": "{{amount}} € sollten in der Kasse sein",
+    "liveText": "Umsatz je halbe Stunde und Kasse",
+    "receiptsText": "Jeder Einkauf mit Artikeln und Beleg",
+    "bandTitleAll": "{{amount}} € sollten in allen Kassen zusammen sein",
+    "shouldBeAll": "In allen Kassen sollten zusammen sein"
   },
   "payouts": {
-    "title": "Verkäufer abrechnen",
+    "title": "Auszahlungen",
     "open_one": "{{count}} Verkäufer, {{amount}} €",
     "open_other": "{{count}} Verkäufer, {{amount}} €",
     "none": "Nichts offen",
@@ -948,7 +975,7 @@
       "invalid": "Bankverbindung nicht lesbar",
       "more_one": "{{count}} weiteren zeigen",
       "more_other": "{{count}} weitere zeigen",
-      "allCash": "Alle bar auszahlen",
+      "allCash": "Für diese Verkäufer Barzahlung eintragen",
       "done_one": "{{count}} Verkäufer bekommt sein Geld bar",
       "done_other": "{{count}} Verkäufer bekommen ihr Geld bar"
     },
@@ -1062,7 +1089,7 @@
     "cash": "Bar {{amount}} €",
     "card": "Karte {{amount}} €",
     "total": "Zusammen",
-    "unassigned": "Nicht zuzuordnen",
+    "unassigned": "Ohne Namen gebucht",
     "unassignedInfo": "Diese Verkäufe stammen aus der Zeit, als die Kasse noch nicht gespeichert hat, wer verkauft.",
     "deleted": "Gelöschtes Konto",
     "unnamed": "Ohne Namen",
@@ -1073,8 +1100,7 @@
     "conflicts_one": "{{count}} Artikel wurde offline verkauft, zählt aber nicht. Bitte klären.",
     "conflicts_other": "{{count}} Artikel wurden offline verkauft, zählen aber nicht. Bitte klären.",
     "asOf": "Ohne Verbindung: Stand {{time}}.",
-    "noConnection": "Ohne Verbindung fehlen neue Verkäufe.",
-    "show": "Ansehen"
+    "noConnection": "Ohne Verbindung fehlen neue Verkäufe."
   },
   "comparison": {
     "title": "Vergleich mit einem früheren Basar",
@@ -1180,7 +1206,7 @@
     "noteFailed": "Notiz konnte nicht gespeichert werden",
     "receiptSent": "Beleg wird per E-Mail verschickt",
     "title": "Artikel",
-    "search": "Artikel oder Verkäufer suchen...",
+    "search": "Artikel, Verkäufer",
     "clearSearch": "Suche leeren",
     "suggestions": "Teilnehmer-Vorschläge",
     "scan": "QR-Code scannen",
@@ -1203,13 +1229,11 @@
     "idCheckText": "Vergleiche Name und Anschrift mit dem Ausweis. Weichen sie ab, ändert der Verkäufer sie zuerst in seinem Profil. Mit dem ersten angenommenen Artikel werden sie für den Nachweis festgehalten.",
     "idCheckAddressMissing": "Anschrift fehlt noch",
     "idCheckAddressText": "Dieser Basar weist nach, von wem die Artikel sind. Übernimm die Anschrift vom Ausweis, dann kannst du annehmen.",
-    "acceptance": "Annahme",
     "settlement": "Abrechnung",
     "open": "Offen",
     "accepted": "Angenommen",
     "sold": "Verkauft",
     "returned": "Zurückgegeben",
-    "acceptAll": "Alle annehmen",
     "acceptAllTitle_one": "{{count}} Artikel von {{name}} annehmen?",
     "acceptAllTitle_other": "{{count}} Artikel von {{name}} annehmen?",
     "acceptAllText": "Nimm nur an, was wirklich vor dir liegt. Fehlt etwas, nimm die Artikel einzeln an.",
@@ -1262,7 +1286,9 @@
     "leftoversReturned_other": "{{count}} Artikel zurückgegeben",
     "unsettledRestored_one": "Abrechnung zurückgenommen, {{count}} Artikel ist wieder im Verkauf",
     "unsettledRestored_other": "Abrechnung zurückgenommen, {{count}} Artikel sind wieder im Verkauf",
-    "sellerDetails": "Verkäufer-Details"
+    "sellerDetails": "Verkäufer-Details",
+    "onlySeller": "Nur Artikel von <seller>{{name}}</seller>",
+    "showAllSellers": "Alle zeigen"
   },
   "list": {
     "all": "Alle",
@@ -1292,7 +1318,8 @@
     "autoReturnedTitle_other": "{{count}} Artikel wurden nach dem Basar automatisch zurückgegeben.",
     "autoReturnedText": "Niemand hat ihre Abholung erfasst. Kläre mit den Verkäufern, ob sie abgeholt wurden.",
     "showAutoReturned": "Nur diese anzeigen",
-    "showAllReturned": "Alle anzeigen"
+    "showAllReturned": "Alle anzeigen",
+    "cancelShort": "Stornieren"
   },
   "setupPlan": {
     "open": "Aufbau planen",
@@ -2008,7 +2035,8 @@
     "unanswered": {
       "title": "Der Verkauf ist noch nicht bestätigt",
       "text": "Die Antwort des Servers fehlt. Lass den Warenkorb so, der Verkauf wird gleich noch einmal geprüft und nicht doppelt gebucht."
-    }
+    },
+    "correct": "Verkauf korrigieren"
   },
   "proof": {
     "cardTitle": "Nachweis der angebotenen Artikel",
@@ -2109,7 +2137,7 @@
   "wizard": {
     "back": "Zurück",
     "next": "Weiter",
-    "withoutType": "Ohne Vorlage weiter",
+    "withoutType": "Ohne Vorlage",
     "progress": "Schritt {{step}} von {{total}}",
     "steps": {
       "type": {
@@ -2332,7 +2360,7 @@
     "merged": {
       "items": {
         "title": "Artikel und Verkauf",
-        "text": "Was angeboten wird und wie verkauft wird.",
+        "text": "Das Übliche ist schon gewählt. Ändere nur, was bei euch anders ist.",
         "short": "Artikel & Verkauf"
       },
       "fees": {
@@ -2359,7 +2387,8 @@
       "numbersInfo": "Bis dahin behalten die Eingeladenen ihre alte Nummer, wenn sie zusagen. Danach gehen freie Nummern an neue Verkäufer. Die Frist steht in der Einladung.",
       "numbersAlways": "Ohne Angabe bis zum Ende des Basars",
       "numbersWrong": "Bitte wähle einen Zeitpunkt vor dem Ende des Basars, der noch kommt."
-    }
+    },
+    "withoutTypeText": "Du stellst alles selbst ein, zum Beispiel für einen Flohmarkt"
   },
   "eventTypes": {
     "kidsBazaar": {
@@ -2389,7 +2418,8 @@
       "highlights": ["Fotos Pflicht", "Verhandeln (VB)", "Rahmennummer Pflicht"],
       "exampleTitle": "Fahrradbörse",
       "exampleItems": ["Hollandrad, 28 Zoll", "Kinderrad 20 Zoll", "Bügelschloss"]
-    }
+    },
+    "commission": "{{percent}} % Provision"
   },
   "conflicts": {
     "title_one": "{{count}} offener Konflikt",
@@ -2843,7 +2873,11 @@
     "confirmed": "Bestätigt",
     "signed": "Zugesagt",
     "toRelease": "Freigabe offen",
-    "info": "Infos & Notizen"
+    "info": "Infos & Notizen",
+    "attended": "War da",
+    "noItems": "Noch keine Artikel.",
+    "allItems_one": "Zum Artikel in der Artikelliste",
+    "allItems_other": "Alle {{count}} Artikel"
   },
   "sellerNote": {
     "has": "Notiz vorhanden",
@@ -3302,7 +3336,9 @@
     "laterSubmit": "Einplanen",
     "done": "Basar veröffentlicht",
     "doneApproval": "Der Basar wird nach der Freigabe veröffentlicht",
-    "incomplete": "Bitte wähle Tag und Uhrzeit."
+    "incomplete": "Bitte wähle Tag und Uhrzeit.",
+    "bandTitle": "Veröffentliche deinen Basar",
+    "bandText": "Noch sieht ihn nur dein Team, und Einladungen an Verkäufer warten."
   },
   "prepaid": {
     "title": "{{amount}} € Artikelgebühr kassieren",
@@ -3365,5 +3401,239 @@
       "booked": "Überwiesen und abgerechnet",
       "released": "Nicht ausgeführt"
     }
+  },
+  "band": {
+    "over": "Der Verkauf ist vorbei",
+    "running": "Läuft bis {{time}}",
+    "today": "Heute um {{time}} geht es los",
+    "tomorrow": "Morgen geht es los",
+    "days_one": "Noch {{count}} Tag",
+    "days_other": "Noch {{count}} Tage",
+    "scan": "Artikel oder Ausweis scannen",
+    "soldItems_one": "{{count}} Artikel verkauft",
+    "soldItems_other": "{{count}} Artikel verkauft",
+    "revenue": "{{amount}} € Umsatz",
+    "promote": "Mach deinen Basar bekannt",
+    "promoteText": "Plakat, Flyer und Bilder sind schon fertig gestaltet.",
+    "sellers": "Lade deine Verkäufer ein",
+    "sellersText": "Per Link, per E-Mail oder die Stammverkäufer vom letzten Mal.",
+    "helpers_one": "Es fehlt noch {{count}} Helfer",
+    "helpers_other": "Es fehlen noch {{count}} Helfer",
+    "helpersText": "Frag am besten zuerst deine Verkäufer.",
+    "askHelpers": "Helfer anfragen",
+    "showPlan": "Helferplan ansehen",
+    "askSubject": "Wer kann mithelfen?",
+    "askBody": "Hallo,\n\nfür unseren Basar „{{event}}“ suchen wir noch Helfer:\n\n{{shifts}}\n\nTrag dich einfach unter „Meine Basare“ bei „Mithelfen“ ein. Schon eine Schicht hilft uns sehr.\n\nVielen Dank!",
+    "intakeAhead": "Die Annahme beginnt am {{time}}",
+    "intakeAheadOpen": "Als Nächstes kommt die Annahme",
+    "intakeMissing_one": "{{count}} Artikel fehlt noch",
+    "intakeMissing_other": "{{count}} Artikel fehlen noch",
+    "intakeOpen": "Die Annahme läuft",
+    "intakeText": "{{count}} von {{total}} sind angenommen.",
+    "saleAhead": "Alles ist abgegeben",
+    "saleAheadText": "Der Verkauf beginnt am {{time}}.",
+    "settle_one": "Noch {{count}} Verkäufer abrechnen",
+    "settle_other": "Noch {{count}} Verkäufer abrechnen",
+    "settleText": "Ausweis scannen, Geld und Unverkauftes übergeben, fertig.",
+    "settleNext": "Nächsten Verkäufer abrechnen",
+    "done": "Geschafft!",
+    "promoteDone": "Schon erledigt",
+    "rejected": "Bitte ergänze deinen Basar",
+    "rejectedText": "Wir konnten ihn so noch nicht freigeben.",
+    "changeDetails": "Angaben ändern",
+    "pending": "Wir prüfen deinen Basar",
+    "pendingText": "Du musst nichts tun. Sobald er freigegeben ist, sehen ihn alle.",
+    "prepare": "Werbung vorbereiten",
+    "applications_one": "{{count}} Bewerbung wartet auf dich",
+    "applications_other": "{{count}} Bewerbungen warten auf dich",
+    "applicationsText": "Sag zu oder ab, damit alle planen können.",
+    "applicationsOpen": "Bewerbungen ansehen",
+    "transfers_one": "Noch {{count}} Überweisung",
+    "transfers_other": "Noch {{count}} Überweisungen",
+    "transfersText": "Erstell die Datei fürs Onlinebanking und markier sie danach als verbucht.",
+    "toReturn_one": "Noch {{count}} Artikel zurückgeben",
+    "toReturn_other": "Noch {{count}} Artikel zurückgeben",
+    "toReturnText": "Das Geld ist verteilt, es fehlt nur noch die Rückgabe.",
+    "toReturnOpen": "Rückgabe öffnen",
+    "promoteSkipped": "Werbung ist abgehakt. Du findest sie weiter im Menü."
+  },
+  "waiting": {
+    "title": "Außerdem",
+    "now": "Braucht dich jetzt",
+    "applications_one": "{{count}} neue Bewerbung",
+    "applications_other": "{{count}} neue Bewerbungen",
+    "applicationsText": "Zusagen, Warteliste oder absagen",
+    "placesFree_one": "{{count}} Platz ist wieder frei",
+    "placesFree_other": "{{count}} Plätze sind wieder frei",
+    "waitingList_one": "{{count}} Person steht auf der Warteliste",
+    "waitingList_other": "{{count}} Personen stehen auf der Warteliste",
+    "shift": "{{shift}}: Ablösung um {{time}}",
+    "shiftText": "{{taken}} von {{total}} Plätzen besetzt",
+    "reservations_one": "{{count}} Reservierung packen",
+    "reservations_other": "{{count}} Reservierungen packen",
+    "reservationsText": "Abholung bis {{time}}",
+    "withoutItems_one": "{{count}} Verkäufer noch ohne Artikel",
+    "withoutItems_other": "{{count}} Verkäufer noch ohne Artikel",
+    "withoutItemsText": "Mit einer Nachricht erinnern",
+    "confirm_one": "{{count}} Zusage von Helfern",
+    "confirm_other": "{{count}} Zusagen von Helfern",
+    "confirmText": "Bitte bestätigen",
+    "helpers_one": "{{count}} Platz im Helferplan ist frei",
+    "helpers_other": "{{count}} Plätze im Helferplan sind frei",
+    "attended_one": "War {{count}} Helfer da?",
+    "attended_other": "Waren {{count}} Helfer da?",
+    "attendedText": "Davon hängt ihr Helferbonus ab",
+    "toReturn_one": "{{count}} Artikel zurückgeben",
+    "toReturn_other": "{{count}} Artikel zurückgeben",
+    "transfer_one": "{{count}} Überweisung ist offen",
+    "transfer_other": "{{count}} Überweisungen sind offen",
+    "transferText": "Datei fürs Onlinebanking erstellen"
+  },
+  "registrationCard": {
+    "joining": "Verkäufer können sich anmelden",
+    "applying": "Verkäufer können sich bewerben",
+    "places": "{{taken}} von {{total}} Plätzen belegt",
+    "page": "Basarseite",
+    "settings": "Einstellungen"
+  },
+  "registers": {
+    "title": "Kassen",
+    "info": "Jede Kasse hat ihr eigenes Wechselgeld. Wer verkauft, wählt an der Kasse aus, wo er sitzt. Beim Schichtwechsel übernimmt der Nächste dieselbe Kasse.",
+    "empty": "Trag ein, wie viel Wechselgeld vor dem Verkauf in der Kasse war. Bei mehreren Kassen legst du jede einzeln an.",
+    "add": "Kasse anlegen",
+    "edit": "Kasse bearbeiten",
+    "editNamed": "{{register}} bearbeiten",
+    "number": "Kasse {{number}}",
+    "name": "Name",
+    "float": "Wechselgeld",
+    "floatInfo": "Was vor dem ersten Verkauf in der Kasse liegt.",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "saved": "Kasse gespeichert",
+    "remove": "Löschen",
+    "removed": "Kasse gelöscht",
+    "count": "Zählen",
+    "countTitle": "{{register}} zählen",
+    "notes": "Scheine",
+    "coins": "Münzen",
+    "typeSum": "Oder nur die Summe",
+    "shouldBe": "Sollte drin sein",
+    "counted": "Gezählt",
+    "short": "Es fehlen",
+    "over": "Zu viel",
+    "exact": "Stimmt genau",
+    "overBy": "{{amount}} € zu viel",
+    "shortBy": "{{amount}} € fehlen",
+    "saveCount": "Zählung speichern",
+    "countSaved": "Zählung gespeichert",
+    "countedAt": "Gezählt {{time}}: {{amount}} €",
+    "shifts": "{{count}} Schichten",
+    "since": "seit {{time}}",
+    "unassigned": "Ohne Kasse gebucht",
+    "unassignedInfo": "Hier hat niemand ausgewählt, an welcher Kasse gearbeitet wurde.",
+    "figure": {
+      "float": "Wechselgeld",
+      "cash": "Bar",
+      "card": "Karte",
+      "fees": "Gebühren",
+      "paidOut": "Ausgezahlt"
+    },
+    "which": "An welcher Kasse bist du?",
+    "whichText": "Dann stimmt nachher jede Kasse für sich.",
+    "free": "Gerade frei",
+    "you": "Du",
+    "heldSince": "{{name}} seit {{time}}, übernehmen",
+    "takenOver": "{{name}} hat {{register}} übernommen. Wo bist du jetzt?",
+    "taken": "Du bist jetzt an {{register}}",
+    "leave": "Kasse übergeben",
+    "left": "{{register}} ist frei für den Nächsten",
+    "change": "Zu {{register}} wechseln",
+    "from": "Aus welcher Kasse?",
+    "into": "In welche Kasse?",
+    "choose": "Bitte Kasse wählen",
+    "firstChoose": "Wähle zuerst oben deine Kasse."
+  },
+  "live": {
+    "title": "Live-Zahlen",
+    "untilNow": "Umsatz bis jetzt",
+    "perHalfHour": "Umsatz pro halbe Stunde",
+    "day": "Tag",
+    "range": "{{from}} bis {{to}}",
+    "best": "bisher am meisten",
+    "bestOver": "am meisten"
+  },
+  "closing": {
+    "title": "Zum Schluss",
+    "thanks": "Danke sagen",
+    "thanksText": "An alle Verkäufer und Helfer",
+    "subject": "Danke fürs Mitmachen!",
+    "body": "Hallo,\n\nunser Basar „{{event}}“ ist geschafft. Danke fürs Mitmachen und Mithelfen!\n\nBis zum nächsten Mal",
+    "count": "Kasse zählen",
+    "countText": "Stimmt das Geld in der Kasse?",
+    "export": "Abrechnung speichern",
+    "exportText": "Als PDF, 8 Jahre aufbewahren",
+    "countFirst": "Kasse anlegen und zählen",
+    "countFirstText": "Trag zuerst das Wechselgeld ein"
+  },
+  "result": {
+    "title": "Ergebnis",
+    "provisional": "vorläufig",
+    "cash": "Bar eingenommen",
+    "card": "Mit Karte eingenommen",
+    "sellers": "Geht an die Verkäufer",
+    "stays": "Bleibt bei euch"
+  },
+  "queue": {
+    "search": "Name oder Nummer",
+    "results": "Gefundene Verkäufer",
+    "nobody": "Niemand mit „{{name}}“ gefunden.",
+    "open": "Offen",
+    "done": "Fertig",
+    "all": "Alle {{count}} zeigen"
+  },
+  "intakePage": {
+    "title": "Artikel annehmen",
+    "none": "Noch keine Artikel angemeldet",
+    "partly": "{{count}} von {{total}} angenommen",
+    "announced_one": "{{count}} Artikel angemeldet",
+    "announced_other": "{{count}} Artikel angemeldet",
+    "taken_one": "{{count}} Artikel angenommen",
+    "taken_other": "{{count}} Artikel angenommen",
+    "missing_one": "{{count}} fehlt",
+    "missing_other": "{{count}} fehlen",
+    "allDone": "Alle haben abgegeben.",
+    "nobodyYet": "Noch hat niemand Artikel angemeldet.",
+    "allItems": "Alle Artikel ansehen",
+    "sellerDone_one": "Fertig: {{count}} Artikel angenommen",
+    "sellerDone_other": "Fertig: alle {{count}} Artikel angenommen",
+    "next": "Nächster Verkäufer"
+  },
+  "settlePage": {
+    "title": "Verkäufer abrechnen",
+    "scan": "Ausweis oder Etikett scannen",
+    "early": "Der Verkauf läuft noch. Abrechnen kannst du trotzdem schon einzelne Verkäufer.",
+    "allDone": "Alle Verkäufer sind abgerechnet.",
+    "settled": "Abgerechnet",
+    "transferred": "Überwiesen",
+    "onlyMoney": "Alles verkauft oder schon zurück",
+    "giveBack_one": "{{count}} Artikel zurückgeben",
+    "giveBack_other": "{{count}} Artikel zurückgeben",
+    "unsold_one": "{{count}} Artikel noch unverkauft",
+    "unsold_other": "{{count}} Artikel noch unverkauft",
+    "toCash": "Kassen zählen, Ergebnis und Export",
+    "toTransfers_one": "{{count}} Verkäufer bekommt sein Geld aufs Konto",
+    "toTransfers_other": "{{count}} Verkäufer bekommen ihr Geld aufs Konto",
+    "paysAmount": "zahlt {{amount}} €",
+    "paidAmount": "hat {{amount}} € gezahlt",
+    "onlyTransfers": "Bar ist alles ausgezahlt. Es fehlen nur noch die Überweisungen."
+  },
+  "sellerList": {
+    "title": "Verkäuferliste",
+    "number": "Nr.",
+    "name": "Name",
+    "items": "Artikel",
+    "accepted": "{{count}} von {{total}} da",
+    "count_one": "{{count}} Verkäufer, Stand {{time}}",
+    "count_other": "{{count}} Verkäufer, Stand {{time}}"
   }
 }

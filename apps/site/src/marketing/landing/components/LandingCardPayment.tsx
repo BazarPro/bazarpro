@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@app/components/ui/button';
+import { blueButton } from '../../../lib/siteButton';
 import { MarketingLink } from '@app/components/marketing/MarketingLink';
 import { useMarketing } from '@app/components/marketing/marketingEnv';
 import { CARD_PAYMENT_ANCHOR } from '../../company/components/CardPaymentSection';
@@ -21,7 +22,11 @@ export function LandingCardPayment({ payment = <CardPaymentScene /> }: { payment
         </p>
         <h2 className={sectionTitle}>{t('cardPayment.title')}</h2>
         <p className={leadText}>{t('cardPayment.text')}</p>
-        <Button asChild size="lg" className="group h-auto min-h-11 whitespace-normal">
+        <Button
+          asChild
+          size="lg"
+          className={`group h-auto min-h-11 whitespace-normal ${blueButton}`}
+        >
           <MarketingLink to={`${page('/features')}#${CARD_PAYMENT_ANCHOR}`}>
             {t('cardPayment.cta')}
             <ArrowRight className="transition-transform group-hover:translate-x-1" />

@@ -22,7 +22,10 @@
     "demoTools": "Demo tools",
     "demoToolsShortcut": "Demo tools (Ctrl+K or ⌘K)",
     "demoMode": "Demo mode: this is a demonstration site. No real bazaars take place.",
-    "scan": "Scan QR code"
+    "scan": "Scan QR code",
+    "find": "Find bazaars",
+    "organize": "Run your own",
+    "visitorNav": "Sections"
   },
   "theme": {
     "title": "Appearance",
@@ -86,8 +89,10 @@
     "findBazaars": "Find bazaars",
     "find": "Find",
     "now": "Due now",
-    "volunteers": "Volunteer plan",
-    "myBazaars": "My bazaars"
+    "volunteers": "Helpers",
+    "myBazaars": "My bazaars",
+    "intake": "Take in items",
+    "intakeShort": "Take in"
   },
   "footer": {
     "tagline": "Second-hand bazaars without the paperwork.",
@@ -133,7 +138,7 @@
     "remove": "Remove picture {{number}}",
     "processingFailed": "At least one picture could not be processed.",
     "drop": "Drop picture here",
-    "choose": "Upload or drag here",
+    "choose": "Add a photo",
     "rejected": "Some files were rejected. JPG, PNG and WEBP are allowed."
   },
   "pagination": {
@@ -315,5 +320,10 @@
     "conflicts_other": "{{count}} items could not be booked – see settlement."
   },
   "dismissNotice": "Close notice",
-  "breadcrumbs": "You are here"
+  "breadcrumbs": "You are here",
+  "roadmap": {
+    "done": "done",
+    "open": "still open",
+    "stillOpen": "Still open: {{steps}}"
+  }
 }

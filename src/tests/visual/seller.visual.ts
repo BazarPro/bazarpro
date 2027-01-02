@@ -76,7 +76,7 @@ test('the mailbox of the bazaars', async ({ page }) => {
   await page.goto(`/my-bazaars/${eventId(KIDS_BAZAAR)}`);
   await expect(page.getByText('Parkplatz gesperrt')).toBeVisible();
   await snap(page, 'seller-mailbox');
-  await page.getByRole('tab', { name: /Einstellungen/ }).click();
+  await page.getByRole('tab', { name: /^Deine Angaben/ }).click();
   await snap(page, 'seller-mailbox-settings');
 });
 
@@ -149,10 +149,10 @@ test('my items: import from a table', async ({ page, isPhone }) => {
 test('item form', async ({ page }) => {
   await login(page, USERS.seller);
   await page.goto('/products/new');
-  await expect(page.getByRole('button', { name: 'Artikel erstellen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Speichern', exact: true })).toBeVisible();
   await snap(page, 'seller-item-new');
 
-  await page.getByRole('button', { name: 'Artikel erstellen' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.locator('#price')).toHaveAttribute('aria-invalid', 'true');
   await expect(page.locator('#price')).toHaveAccessibleDescription(/Preis/);
   await snap(page, 'seller-item-new-errors');
@@ -182,7 +182,7 @@ test('sales', async ({ page }) => {
 test('account', async ({ page }) => {
   await login(page, USERS.seller);
   await page.goto('/account');
-  await expect(page.getByRole('button', { name: 'Profil aktualisieren' })).toBeVisible();
+  await expect(page.getByTestId('form-saved').first()).toBeVisible();
   await snap(page, 'seller-account');
 
   await page.getByRole('button', { name: 'Ausweis anzeigen' }).click();
@@ -210,7 +210,7 @@ test('find a bazaar and register', async ({ page }) => {
   // Registering opens the dialog with the conditions; nothing is sent
   await openAndSnap(
     page,
-    page.getByRole('button', { name: 'Anmelden', exact: true }).first(),
+    page.getByRole('button', { name: 'Als Verkäufer anmelden' }).first(),
     'seller-register-dialog'
   );
 
@@ -225,7 +225,7 @@ test('register with a profile that is missing data', async ({ page }) => {
   await login(page, USERS.fresh);
   await page.goto('/browse-events');
   await expect(page.getByRole('link', { name: FULL_BAZAAR }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Anmelden', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Als Verkäufer anmelden' }).first().click();
   await expect(page.getByTestId('join-event-form')).toBeVisible();
   await snap(page, 'seller-register-profile', { viewport: true });
 });
@@ -249,7 +249,7 @@ test('registered for a bazaar with a very long name', async ({ page }) => {
   const dialog = page.getByRole('dialog');
   // Under load the first click may land before the page listens
   await expect(async () => {
-    await page.getByRole('button', { name: 'Anmelden', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Als Verkäufer anmelden' }).first().click();
     await expect(dialog.getByText(longName).first()).toBeVisible({ timeout: 3_000 });
   }).toPass();
   await snap(page, 'seller-register-dialog-long-name', { viewport: true });

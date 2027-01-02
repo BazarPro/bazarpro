@@ -43,7 +43,7 @@ export function ReserveButton({
   return (
     <Button
       type="button"
-      variant={chosen ? 'default' : 'outline'}
+      variant={chosen ? 'soft' : 'outline'}
       className={className}
       aria-pressed={chosen}
       aria-label={t(chosen ? 'card.removeLabel' : 'card.addLabel', { title: product.title })}

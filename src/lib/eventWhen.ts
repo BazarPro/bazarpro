@@ -34,3 +34,12 @@ export function whenLabel(
   if (days === 1) return t('tomorrow', { time });
   return t('inDays', { count: days });
 }
+
+/** "in 12 Tagen", "in 5 Wochen", "in 3 Monaten": how far away, for a list */
+export function startsIn(start: number, now: number): string {
+  const days = Math.max(0, Math.floor((start - new Date(now).setHours(0, 0, 0, 0)) / DAY));
+  const format = new Intl.RelativeTimeFormat(dateLocale(), { numeric: 'auto' });
+  if (days < 21) return format.format(days, 'day');
+  if (days < 70) return format.format(Math.round(days / 7), 'week');
+  return format.format(Math.round(days / 30.4), 'month');
+}

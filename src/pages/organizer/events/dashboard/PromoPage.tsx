@@ -387,12 +387,18 @@ function PromoEditor({
     return () => clearTimeout(timer);
   }, [settings, eventId, savePromo, canEdit]);
 
+  /** Downloaded or shared as it is: the step is done, also without any change */
+  const used = () => {
+    if (canEdit && !saved) void savePromo({ eventId, promo: { ...settings } }).catch(() => {});
+  };
+
   const image = useImage(ownImage ?? event.coverImageUrl ?? coverUrl(DEFAULT_COVER));
   const publicUrl = `${getSiteUrl()}/public-events/${event._id}`;
   const saveQr = async () => {
     setSavingQr(true);
     try {
       await downloadEventQr(publicUrl, event.title);
+      used();
     } catch {
       toast.error(t('promo.qrFailed'));
     } finally {
@@ -432,6 +438,7 @@ function PromoEditor({
     setBusy(true);
     try {
       await downloadPromo(spec, event.title, paper);
+      used();
     } catch (error) {
       console.error(error);
       toast.error(t('promo.downloadFailed'));
@@ -613,6 +620,7 @@ function PromoEditor({
                 <PromoShare
                   makeFile={() => promoFile(spec, event.title, paper)}
                   url={publicUrl}
+                  onShared={used}
                   text={t('promo.share.text', { title: content.title, date: content.dateLine })}
                 />
               </div>

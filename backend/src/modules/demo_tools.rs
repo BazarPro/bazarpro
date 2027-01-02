@@ -466,6 +466,15 @@ async fn shift_event(ctx: &mut Ctx, args: ShiftArgs) -> AppResult<()> {
         shift_ms,
         forgets
     );
+    for sql in [
+        "UPDATE cash_register_shifts s SET started_at = started_at + make_interval(mins => $2),
+           ended_at = ended_at + make_interval(mins => $2)
+         FROM cash_registers r WHERE r.id = s.register_id AND r.event_id = $1",
+        "UPDATE cash_registers SET counted_at = counted_at + make_interval(mins => $2)
+         WHERE event_id = $1 AND counted_at IS NOT NULL",
+    ] {
+        sql_exec!(ctx.conn(), sql, event.id, args.minutes as i32);
+    }
     sql_exec!(
         ctx.conn(),
         "UPDATE time_slots SET starts = starts + m.by, ends = ends + m.by

@@ -4,6 +4,7 @@ import {
   expect,
   snap,
   openAndSnap,
+  openSellerMessage,
   selectTab,
   login,
   bazaarPath,
@@ -41,14 +42,71 @@ test('overview and bazaars', async ({ page }) => {
   await snap(page, 'organizer-bazaars');
 
   await page.goto(bazaar);
-  await expect(page.getByRole('heading', { name: KIDS_BAZAAR })).toBeVisible();
+  await expect(page.getByTestId('overview-band')).toContainText(KIDS_BAZAAR);
   await snap(page, 'organizer-overview');
 
-  await openAndSnap(
-    page,
-    page.getByRole('button', { name: 'Teilen' }).first(),
-    'organizer-overview-share'
-  );
+  await page.goto(`${bazaar}/live`);
+  await expect(page.getByTestId('live-revenue')).toContainText('€');
+  await snap(page, 'organizer-live');
+});
+
+test('several cash registers', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  const id = (digit: number) => `00000000-0000-4000-8000-00000000000${digit}`;
+  const register = (digit: number, name: string, cash: number, more: object) => ({
+    _id: id(digit),
+    name,
+    openingFloat: 100,
+    cash,
+    card: 0,
+    fees: 0,
+    paidOut: 0,
+    purchases: 4,
+    expected: 100 + cash,
+    shifts: [],
+    ...more,
+  });
+  await answerWith(page, 'cashRegisters.getSummary', {
+    registers: [
+      register(1, 'Kasse 1', 212.4, {
+        shifts: [
+          {
+            name: 'Sabine Krause',
+            startedAt: VISUAL_NOW - 3_600_000,
+            taken: 212.4,
+            purchases: 4,
+          },
+        ],
+      }),
+      register(2, 'Kasse 2', 84.5, {
+        counted: { amount: 183, expected: 184.5, at: VISUAL_NOW, by: 'Jonas Weber' },
+      }),
+    ],
+    totalFloat: 200,
+    totalExpected: 496.9,
+  });
+  await page.goto(`${bazaar}/cash`);
+  await expect(page.getByText('Kasse 2').first()).toBeVisible();
+  await snap(page, 'organizer-registers');
+  await page.getByRole('button', { name: 'Zählen' }).first().click();
+  await page.getByLabel('50 €', { exact: true }).fill('4');
+  await page.getByLabel('5 €', { exact: true }).fill('3');
+  await snap(page, 'organizer-registers-count', { viewport: true });
+});
+
+test('the desks for taking in and settling', async ({ page }) => {
+  const bazaar = await kidsBazaar(page);
+  for (const [name, path] of [
+    ['intake', 'intake'],
+    ['settle', 'settle'],
+  ] as const) {
+    await page.goto(`${bazaar}/${path}`);
+    await expect(page.getByTestId(`${name}-band`)).toBeVisible();
+    await snap(page, `organizer-${name}`);
+  }
+  await page.getByRole('textbox', { name: 'Name oder Nummer' }).fill('Clara');
+  await expect(page.getByRole('link', { name: /Clara Wagner/ })).toBeVisible();
+  await snap(page, 'organizer-settle-search');
 });
 
 test('switch bazaar', async ({ page, isPhone }) => {
@@ -66,7 +124,7 @@ test('switch bazaar', async ({ page, isPhone }) => {
 test('volunteer planning', async ({ page }) => {
   const bazaar = await kidsBazaar(page);
   await page.goto(`${bazaar}/volunteers`);
-  await expect(page.getByRole('heading', { name: 'Helferplan', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Helfer', level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Helferplan erstellen' })).toBeEnabled();
   await snap(page, 'organizer-volunteers');
 });
@@ -109,6 +167,7 @@ test('volunteer plan with helpers who have no account', async ({ page }) => {
       guestEmail: index ? null : 'eva@example.org',
       variant: null,
       confirmed: false,
+      attended: false,
       released: false,
     })),
   });
@@ -129,6 +188,9 @@ test('volunteer plan with helpers who have no account', async ({ page }) => {
   await page.getByRole('button', { name: /Tresor/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Bearbeiten' }).click();
   await expect(page.getByLabel('Aufgabe', { exact: true })).toHaveValue('Tresor bewachen');
+  // The mouse rests where "Bearbeiten" was: over a tip of this dialog, which would open
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   await snap(page, 'organizer-volunteers-task', { viewport: true });
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Aufbau/ }).click();
@@ -159,8 +221,8 @@ test('sellers', async ({ page, isPhone }) => {
   await snap(page, 'organizer-sellers-no-items');
 
   for (const [name, button] of [
-    ['message', 'Nachricht an Verkäufer'],
-    ['add', 'Hinzufügen'],
+    ['add', 'Einladen'],
+    ['print', isPhone ? 'Mehr' : 'Drucken'],
   ] as const) {
     await page.goto(`${bazaar}/sellers`);
     await openAndSnap(
@@ -169,6 +231,9 @@ test('sellers', async ({ page, isPhone }) => {
       `organizer-sellers-${name}`
     );
   }
+  await page.goto(`${bazaar}/sellers`);
+  await openSellerMessage(page, isPhone);
+  await snap(page, 'organizer-sellers-message', { viewport: true });
 
   // Phones fold the registration panel to its state; it opens to the rest
   if (isPhone) {
@@ -183,13 +248,17 @@ test('seller details', async ({ page }) => {
   await page.goto(`${bazaar}/sellers`);
   await page.getByRole('link', { name: 'Clara Wagner' }).filter({ visible: true }).click();
   await expect(page.getByRole('heading', { name: 'Clara Wagner' })).toBeVisible();
-  await selectTab(page, 'Annahme');
-  await snap(page, 'organizer-seller-intake');
-  await selectTab(page, 'Abrechnung');
-  await snap(page, 'organizer-seller-settlement');
-  await selectTab(page, 'Infos & Notizen');
-  await expect(page.getByRole('heading', { name: 'Notizen' })).toBeVisible();
   await snap(page, 'organizer-seller-details');
+  const seller = page.url().split('/').pop()!.split('?')[0];
+  for (const [name, view] of [
+    ['intake', 'intake'],
+    ['settlement', 'settle'],
+  ] as const) {
+    await page.goto(`${bazaar}/${view}/${seller}`);
+    await expect(page.getByRole('heading', { name: /Clara Wagner/ }).first()).toBeVisible();
+    await snap(page, `organizer-seller-${name}`);
+  }
+  await page.goto(`${bazaar}/sellers/${seller}`);
 
   // Written, not saved: the other tests share the bazaar
   await page.getByRole('button', { name: 'Hinweis hinzufügen' }).click();
@@ -404,6 +473,10 @@ test('settings', async ({ page }) => {
   await page.goto(`${bazaar}/settings`);
   await expect(page.getByRole('tab', { name: 'Termin & Ort' })).toBeVisible();
   await snap(page, 'organizer-settings');
+  await page.getByRole('combobox', { name: /^Einstellung suchen/ }).fill('Rabatt');
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await snap(page, 'organizer-settings-search', { viewport: true });
+  await page.keyboard.press('Escape');
 
   for (const [name, tab] of [
     ['participation', 'Mitmachen'],
@@ -415,8 +488,12 @@ test('settings', async ({ page }) => {
     await selectTab(page, tab, { exact: true });
     await snap(page, `organizer-settings-${name}`);
   }
+});
 
-  await selectTab(page, 'Termin & Ort');
+// Nothing sold yet: afterwards a bazaar can no longer be deleted
+test('settings: deleting the bazaar', async ({ page }) => {
+  await login(page, USERS.newOrganizer, 'organizer');
+  await page.goto(`${await bazaarPath(page, PENDING_BAZAAR)}/settings`);
   await openAndSnap(
     page,
     page.getByRole('button', { name: 'Basar löschen' }),
@@ -448,7 +525,7 @@ for (const [name, email, title] of OTHER_BAZAARS) {
   test(`bazaar ${name}`, async ({ page }) => {
     await login(page, email, 'organizer');
     const bazaar = await bazaarPath(page, title);
-    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await expect(page.getByTestId('overview-band')).toContainText(title);
     await snap(page, `organizer-${name}`);
     await page.goto(`${bazaar}/sellers`);
     await page.waitForLoadState('networkidle');
@@ -462,10 +539,10 @@ for (const [name, email, title] of OTHER_BAZAARS) {
 test('new bazaar', async ({ page }) => {
   await login(page, USERS.organizer, 'organizer');
   await page.goto('/events/new');
-  await expect(page.getByRole('button', { name: 'Ohne Vorlage weiter' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Ohne Vorlage/ })).toBeVisible();
   await snap(page, 'organizer-new-template');
 
-  await page.getByRole('button', { name: /^Kinderbasar Kinderkleidung/ }).click();
+  await page.getByRole('button', { name: /^Kinderbasar/ }).click();
   await expect(page.getByRole('heading', { name: 'Wann und wo?' })).toBeVisible();
   await snap(page, 'organizer-new-when-where');
 

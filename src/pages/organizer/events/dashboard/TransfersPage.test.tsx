@@ -100,7 +100,7 @@ describe('files for the bank', () => {
       within(files[0])
         .getByText(/Person 1/)
         .closest('a')
-    ).toHaveAttribute('href', '/events/view/evt1/sellers/u1?view=settlement');
+    ).toHaveAttribute('href', '/events/view/evt1/settle/u1');
   });
 
   it('lets a helper look, but not book', () => {

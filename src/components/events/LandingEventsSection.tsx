@@ -75,7 +75,7 @@ export function LandingEventsSection({
                 className="h-11 bg-card pl-9"
               />
             </div>
-            <Button type="submit" className="h-11">
+            <Button type="submit" variant="outline" className="h-11">
               <Search />
               {t('events.nearby')}
             </Button>

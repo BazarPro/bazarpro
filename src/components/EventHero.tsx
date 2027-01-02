@@ -75,7 +75,7 @@ export function EventHero({
           {/* A long word breaks instead of pushing the button out of the picture (#496) */}
           <div className="min-w-0 wrap-anywhere">
             {status && (
-              <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-tag px-2.5 py-0.5 text-xs font-bold text-tag-foreground shadow">
+              <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-bold text-success-soft-foreground shadow">
                 {status}
               </span>
             )}

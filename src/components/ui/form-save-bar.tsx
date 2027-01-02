@@ -8,8 +8,8 @@ import { StickyActionBar } from './sticky-action-bar';
 
 /**
  * Saving a form, the same everywhere (#336): a bar at the lower edge of the screen, whether
- * something is unsaved on the left, "Speichern" on the right. With `onSave` the button saves
- * by itself, otherwise it submits its form. `children` are further actions, before "Speichern".
+ * something is unsaved on the left, "Speichern" on the right as soon as there is something to save. With
+ * `onSave` the button saves by itself, otherwise it submits its form. `children` are further actions, before "Speichern".
  */
 export function FormSaveBar({
   dirty,
@@ -41,8 +41,17 @@ export function FormSaveBar({
   saveClassName?: string;
 }) {
   const { t } = useTranslation('common');
+  // A pale button that does nothing only raises questions
+  const allSaved = status && !dirty && disabled && !saving;
   return (
-    <StickyActionBar variant="form" className={className}>
+    <StickyActionBar
+      variant="form"
+      // With nothing to save it must not cover the form
+      className={cn(
+        allSaved && !children && 'static border-0 bg-transparent shadow-none backdrop-blur-none',
+        className
+      )}
+    >
       {status &&
         (dirty ? (
           <span className="flex items-center gap-1 text-sm text-muted-foreground" role="status">
@@ -65,7 +74,7 @@ export function FormSaveBar({
           </span>
         ) : (
           <span
-            className="flex items-center gap-1.5 text-sm text-muted-foreground"
+            className="flex min-h-10 items-center gap-1.5 text-sm text-muted-foreground"
             role="status"
             data-testid="form-saved"
           >
@@ -74,20 +83,18 @@ export function FormSaveBar({
           </span>
         ))}
       {children}
-      <Button
-        type={onSave ? 'button' : 'submit'}
-        onClick={onSave}
-        loading={saving}
-        disabled={saving || disabled}
-        aria-label={saveAriaLabel}
-        // Not greyed out like a second button: still the main action, only paler
-        className={cn(
-          'ml-auto flex-1 sm:min-w-40 sm:flex-none disabled:bg-primary disabled:text-primary-foreground disabled:opacity-50',
-          saveClassName
-        )}
-      >
-        {saving ? t('actions.saving') : (saveLabel ?? t('actions.save'))}
-      </Button>
+      {!allSaved && (
+        <Button
+          type={onSave ? 'button' : 'submit'}
+          onClick={onSave}
+          loading={saving}
+          disabled={saving || disabled}
+          aria-label={saveAriaLabel}
+          className={cn('ml-auto flex-1 sm:min-w-40 sm:flex-none', saveClassName)}
+        >
+          {saving ? t('actions.saving') : (saveLabel ?? t('actions.save'))}
+        </Button>
+      )}
     </StickyActionBar>
   );
 }

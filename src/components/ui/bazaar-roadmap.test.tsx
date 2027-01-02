@@ -1,112 +1,54 @@
 import { render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import { Megaphone, ShoppingCart, Users } from 'lucide-react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { BazaarJourney, NextStepCard } from './bazaar-roadmap';
+import { BazaarRoadmap } from './bazaar-roadmap';
 import type { NextStep } from './next-steps';
 
-const steps: NextStep[] = [
-  { id: 'promote', icon: Megaphone, title: 'Werbung machen', to: '/promo', done: true },
-  { id: 'sellers', icon: Users, title: 'Verkäufer anmelden lassen', to: '/sellers', done: true },
-  {
-    id: 'sale',
-    icon: ShoppingCart,
-    title: 'An der Kasse verkaufen',
-    text: '3 von 10 verkauft',
-    to: '/checkout',
-    current: true,
-  },
-];
+const roadmapOf = (steps: NextStep[]) => {
+  render(
+    <MemoryRouter>
+      <BazaarRoadmap steps={steps} label="So läuft dein Basar" nowLabel="Jetzt dran" />
+    </MemoryRouter>
+  );
+  return screen.getByRole('navigation', { name: 'So läuft dein Basar' });
+};
 
-describe('BazaarJourney', () => {
-  it('links every stop to its page and grows the card out of the one due now', () => {
-    render(
-      <MemoryRouter>
-        <BazaarJourney
-          steps={steps}
-          label="So läuft dein Basar"
-          nowLabel="Jetzt dran"
-          positionLabel={(position, total) => `Schritt ${position} von ${total}`}
-          action="Kasse öffnen"
-          doneText="Alles erledigt"
-        />
-      </MemoryRouter>
-    );
-    const roadmap = screen.getByRole('navigation', { name: 'So läuft dein Basar' });
+describe('BazaarRoadmap', () => {
+  it('links every stop to its page and marks the one due now', () => {
+    const roadmap = roadmapOf([
+      { id: 'promote', icon: Megaphone, title: 'Werbung machen', to: '/promo', done: true },
+      { id: 'sellers', icon: Users, title: 'Verkäufer einladen', to: '/sellers', done: true },
+      {
+        id: 'sale',
+        icon: ShoppingCart,
+        title: 'An der Kasse verkaufen',
+        short: 'Verkauf',
+        text: '3 von 10 verkauft',
+        to: '/checkout',
+        current: true,
+      },
+    ]);
     const links = within(roadmap).getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/promo',
       '/sellers',
       '/checkout',
     ]);
-    // The name stays readable for screen readers on phones, where it is not shown
-    expect(within(roadmap).getByRole('link', { name: /An der Kasse verkaufen/ })).toBeVisible();
+    // The name stays readable for screen readers on phones, where only the current one shows
+    expect(within(roadmap).getByRole('link', { name: /Verkäufer einladen/ })).toBeVisible();
     const current = roadmap.querySelector('[aria-current="step"]');
-    expect(current).toHaveTextContent('An der Kasse verkaufen');
-    expect(current).toHaveTextContent('Jetzt dran');
-    // The card below names the position and the step, with its one button
-    const card = screen.getByTestId('next-step');
-    expect(within(card).getByText('Jetzt dran · Schritt 3 von 3')).toBeInTheDocument();
-    expect(within(card).getByRole('link', { name: /Kasse öffnen/ })).toHaveAttribute(
-      'href',
-      '/checkout'
-    );
-  });
-});
-
-describe('NextStepCard', () => {
-  it('shows the step due now with its one button', () => {
-    render(
-      <MemoryRouter>
-        <NextStepCard
-          step={steps[2]}
-          eyebrow="Dein nächster Schritt"
-          action="Kasse öffnen"
-          doneText="Alles erledigt"
-        />
-      </MemoryRouter>
-    );
-    expect(screen.getByRole('heading', { name: 'An der Kasse verkaufen' })).toBeInTheDocument();
-    expect(screen.getByText('3 von 10 verkauft')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Kasse öffnen/ })).toHaveAttribute('href', '/checkout');
+    // One word fits below a stop
+    expect(current).toHaveTextContent('Verkauf (Jetzt dran): 3 von 10 verkauft');
+    expect(current).not.toHaveTextContent('An der Kasse');
   });
 
-  it('says all is done without a step due', () => {
-    render(
-      <MemoryRouter>
-        <NextStepCard
-          step={undefined}
-          eyebrow="Dein nächster Schritt"
-          action={null}
-          doneText="Alles erledigt"
-        />
-      </MemoryRouter>
-    );
-    expect(screen.getByText('Alles erledigt')).toBeInTheDocument();
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
-  });
-});
-
-describe('BazaarRoadmap with a step past its use', () => {
   it('shows a lapsed step neutral, a forgotten one with the dashed yellow edge', () => {
-    const journey: NextStep[] = [
+    const roadmap = roadmapOf([
       { id: 'promote', icon: Megaphone, title: 'Werbung machen', to: '/promo', lapsed: true },
       { id: 'sellers', icon: Users, title: 'Verkäufer', to: '/sellers' },
       { id: 'sale', icon: ShoppingCart, title: 'Verkaufen', to: '/checkout', current: true },
-    ];
-    render(
-      <MemoryRouter>
-        <BazaarJourney
-          steps={journey}
-          label="So läuft dein Basar"
-          nowLabel="Jetzt dran"
-          positionLabel={(position, total) => `Schritt ${position} von ${total}`}
-          action="Kasse öffnen"
-          doneText="Alles erledigt"
-        />
-      </MemoryRouter>
-    );
-    const roadmap = screen.getByRole('navigation', { name: 'So läuft dein Basar' });
+    ]);
     const circle = (name: RegExp) =>
       within(roadmap).getByRole('link', { name }).querySelector('span');
     expect(circle(/Werbung machen/)).not.toHaveClass('border-dashed');

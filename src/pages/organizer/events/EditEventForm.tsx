@@ -5,12 +5,13 @@ import { get, useForm, FormProvider, useFormContext } from 'react-hook-form';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowRight, Bookmark, ChevronDown, Eye, FilePen, X } from 'lucide-react';
+import { Bookmark, ChevronDown, Eye, FilePen, X } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { StickyActionBar } from '../../../components/ui/sticky-action-bar';
 import { FormSaveBar } from '../../../components/ui/form-save-bar';
 import { Tabs, TabsContent } from '../../../components/ui/tabs';
 import { isSettingsTab, SETTINGS_TABS, type SettingsTab, useSettingsTab } from './settingsTabs';
+import { SettingsSearch } from './SettingsSearch';
 import { SettingsTabsList } from './SettingsTabsList';
 import { useApiClient, useAuthState, useMutation, useQuery } from '../../../lib/api/react';
 import { api } from '../../../lib/api/functions';
@@ -1176,7 +1177,7 @@ function WizardHeader({
                 className={`block h-1.5 rounded-full transition-colors ${index <= step ? 'bg-primary' : 'bg-border'} group-enabled:group-hover:bg-primary/70`}
               />
               <span
-                className={`mt-1.5 hidden truncate text-xs lg:block ${index === step ? 'font-bold text-foreground' : index < step ? 'font-medium text-foreground' : 'text-muted-foreground'}`}
+                className={`mt-1.5 hidden truncate pr-2 text-xs lg:block ${index === step ? 'font-bold text-foreground' : index < step ? 'font-medium text-foreground' : 'text-muted-foreground'}`}
               >
                 {stepShort(candidate.id)}
               </span>
@@ -1374,6 +1375,7 @@ function EventSection({
     registeredFeeGroups?: string[];
   };
 }) {
+  const { t } = useTranslation('organizer');
   const feeLock = editing?.feeLock ?? null;
   const map = (
     <>
@@ -1433,7 +1435,18 @@ function EventSection({
     case 'items':
       return (
         <>
-          <EditEventCategories categoryList={categories} />
+          {editing ? (
+            <EditEventCategories categoryList={categories} />
+          ) : (
+            // Everything is allowed at first: most bazaars leave it at that
+            <Disclosure
+              title={t('categories.title')}
+              hint={t('categories.foldedHint')}
+              fields={['categories', 'services']}
+            >
+              <EditEventCategories categoryList={categories} bare />
+            </Disclosure>
+          )}
           <EditEventFeatures
             parts={['items']}
             showHeader={false}
@@ -1896,6 +1909,7 @@ export function EditEventForm({
   };
   // The settings show one tab at a time (`?tab=` in the address, so a link can open one)
   const [activeTab, openTab] = useSettingsTab();
+  const settingsForm = useRef<HTMLFormElement>(null);
   // An error may sit in another tab: open the first one with an error
   const showFirstInvalidSection = (errors: Record<string, unknown>) => {
     const invalid = SETTINGS_TABS.find((section) =>
@@ -2371,14 +2385,25 @@ export function EditEventForm({
     <div>
       <div>
         {/* Editing is a form; creating shows the preview beside it */}
-        <div className={isEditing ? 'page-narrow' : 'page-wide'}>
+        <div
+          className={
+            isEditing ? 'page-narrow' : stepId === 'type' ? 'mx-auto w-full max-w-3xl' : 'page-wide'
+          }
+        >
           {isEditing && (
             <PageHeader
               title={
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   {t('settingsPage.title')}
-                  {headerAside && <span className="text-base font-normal">{headerAside}</span>}
+                  {headerAside && (
+                    <span className="font-sans text-base font-normal tracking-normal">
+                      {headerAside}
+                    </span>
+                  )}
                 </span>
+              }
+              actions={
+                <SettingsSearch form={settingsForm} directSale={directSale} onOpenTab={openTab} />
               }
               className="mb-6"
             />
@@ -2393,6 +2418,7 @@ export function EditEventForm({
           <FormProvider {...methods}>
             {isEditing ? (
               <form
+                ref={settingsForm}
                 onSubmit={handleSubmit(onSubmit, showFirstInvalidSection)}
                 className="space-y-6"
               >
@@ -2420,6 +2446,7 @@ export function EditEventForm({
                       key={id}
                       value={id}
                       forceMount
+                      data-settings-tab={id}
                       hidden={id !== activeTab}
                       className="space-y-4"
                     >
@@ -2543,21 +2570,13 @@ export function EditEventForm({
                         </Button>
                       )}
                       {stepId === 'type' && (
-                        <>
-                          <EventTypePicker
-                            selected={eventType}
-                            onPick={applyEventType}
-                            pastEvents={pastEventsNewestFirst}
-                            onCopy={(id) => void handleTemplateSelect(id)}
-                          />
-                          {/* Choosing a kind goes on by itself; this is the quiet way around it */}
-                          <div className="flex justify-center">
-                            <Button type="button" variant="outline" onClick={() => goToStep(1)}>
-                              {t('wizard.withoutType')}
-                              <ArrowRight className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </>
+                        <EventTypePicker
+                          selected={eventType}
+                          onPick={applyEventType}
+                          pastEvents={pastEventsNewestFirst}
+                          onCopy={(id) => void handleTemplateSelect(id)}
+                          onSkip={() => void goToStep(1)}
+                        />
                       )}
                       {WIZARD_STEPS[step].sections.map((section) => {
                         // The preview beside follows the group being worked on

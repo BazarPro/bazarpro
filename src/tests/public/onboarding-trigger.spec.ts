@@ -60,7 +60,7 @@ test('2) Registrierung mit EventID + Neuer Artikel -> Onboarding nach Artikel hi
   await expect(page.getByRole('heading', { name: 'Anmeldung erfolgreich!' })).toBeVisible({
     timeout: 20000,
   });
-  await page.getByRole('button', { name: 'Neuen Artikel erstellen' }).click();
+  await page.getByRole('button', { name: 'Artikel anlegen' }).click();
   await page.waitForURL('**/products/new', { timeout: 30000 });
 
   await expect(page.getByRole('heading', { name: 'Willkommen bei BazarPro' })).not.toBeVisible();
@@ -97,7 +97,7 @@ test('3) Registrierung mit EventID + Event-Wizard schließen -> Onboarding sofor
   await expect(page.getByRole('heading', { name: 'Anmeldung erfolgreich!' })).toBeVisible({
     timeout: 20000,
   });
-  await page.getByRole('button', { name: 'Vorerst nicht, danke' }).click();
+  await page.getByRole('button', { name: 'Später' }).click();
 
   await page.waitForURL('**/my-products', { timeout: 30000 });
   await expect(page.getByText(/^Schritt 1 von/)).toBeVisible({ timeout: 15000 });
@@ -152,7 +152,7 @@ async function fillAndCreateProduct(page: Page, eventTitle: string, productTitle
     await eventLabel.click();
   }
 
-  await page.getByRole('button', { name: 'Artikel erstellen' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 }
 
 function setProfileForE2E(email: string) {

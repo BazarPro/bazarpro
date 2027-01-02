@@ -10,6 +10,8 @@ import { ProductPlaceholder } from '../../../components/products/ProductPlacehol
 import { StorageImage } from '../../../components/ui/StorageImage';
 import { priceSourceLabel, sellerKeeps } from '../../../lib/saleBreakdown';
 import { formatPrice } from '../../../lib/utils';
+import { describeSellerSchedule } from '../../../lib/sellerFees';
+import { isEventOver } from '../../../shared/eventPhase';
 import { useMarkNoticesSeen } from '../../../hooks/useMarkNoticesSeen';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -29,6 +31,8 @@ export function MySalesPage() {
   const { t } = useTranslation('sales');
   useMarkNoticesSeen('sales');
   const groups = useQuery(api.purchases.getMySales, {});
+  // Where and when the money is: only the bazaar itself knows its pickup
+  const bazaars = useQuery(api.events.getMyRegisteredEvents, { includePast: true });
   return (
     <div className="page-wide space-y-6 pb-10">
       <PageHeader title={t('mySales.title')} />
@@ -38,7 +42,7 @@ export function MySalesPage() {
           <ListSkeleton rows={4} />
         </Loading>
       ) : groups.length === 0 ? (
-        <EmptyState icon={Receipt} title={t('mySales.empty')} />
+        <EmptyState icon={Receipt} title={t('mySales.emptyTitle')} text={t('mySales.emptyText')} />
       ) : (
         groups.map((group) => {
           // With an intake fee and few sales the seller pays the bazaar instead
@@ -49,6 +53,14 @@ export function MySalesPage() {
           // Direct sales can leave nothing to hand over in either direction
           const paidText = t(group.paidByTransfer ? 'mySales.transferred' : 'mySales.paid');
           const even = Math.abs(group.totals.payout) < 0.005;
+          const bazaar = bazaars?.find((event) => event._id === group.event._id);
+          const over = !bazaar || isEventOver(bazaar, Date.now());
+          const pickups =
+            bazaar && !group.paid && !group.event.bankTransfer
+              ? describeSellerSchedule(bazaar).rows.filter(
+                  (row) => row.kind === 'pickup' && row.until >= Date.now()
+                )
+              : [];
           // Direct sales: the buyer paid the seller, who paid the commission at the desk
           const keptDirectly = group.items
             .filter((item) => item.sale.directSale)
@@ -69,8 +81,13 @@ export function MySalesPage() {
                       : ''}
                     {t('mySales.soldCount', { count: group.items.length })}
                   </p>
+                  {pickups.map((row) => (
+                    <p key={row.value} className="mt-1 text-sm font-medium">
+                      {row.label}: {row.value}
+                    </p>
+                  ))}
                 </div>
-                {even && !group.paid ? (
+                {even && !group.paid && !over ? null : even && !group.paid ? (
                   <Badge variant="secondary" className="gap-1">
                     <CheckCircle2 className="h-3.5 w-3.5" /> {t('mySales.even')}
                   </Badge>
@@ -80,18 +97,26 @@ export function MySalesPage() {
                     {owes ? t('mySales.paidFee') : paidText}
                   </Badge>
                 ) : (
-                  <Badge variant="secondary" className="gap-1">
+                  <Badge variant="secondary" className="gap-1 whitespace-normal [&>svg]:shrink-0">
                     <Clock className="h-3.5 w-3.5" />{' '}
-                    {owes
-                      ? t('mySales.payFee')
-                      : t(group.event.bankTransfer ? 'mySales.notYet' : 'mySales.pickUp')}
+                    {t(
+                      !over
+                        ? 'mySales.toSettle'
+                        : owes
+                          ? 'mySales.payFee'
+                          : group.transferPending
+                            ? 'mySales.onTheWay'
+                            : group.event.bankTransfer
+                              ? 'mySales.notYet'
+                              : 'mySales.pickUp'
+                    )}
                   </Badge>
                 )}
               </header>
 
               {group.items.length === 0 && (
                 <p className="flex items-center gap-1 px-5 py-4 text-sm text-muted-foreground">
-                  {t('mySales.nothingSold')}
+                  {t(over ? 'mySales.nothingSold' : 'mySales.nothingYet')}
                   {group.totals.intakeFee.total > 0 && (
                     <InfoTip>{t('mySales.nothingSoldInfo')}</InfoTip>
                   )}
@@ -269,20 +294,24 @@ export function MySalesPage() {
                   )}
                   <div className="flex justify-between border-t pt-2 text-base font-bold">
                     <dt>
-                      {even && !group.paid
-                        ? t('mySales.even')
-                        : owes
-                          ? group.paid
-                            ? t('mySales.paidFee')
-                            : t('mySales.youPay')
-                          : group.paid
-                            ? paidText
-                            : t('mySales.youGet')}
+                      {!over && !group.paid
+                        ? t(owes ? 'mySales.soFarFees' : 'mySales.soFar')
+                        : even && !group.paid
+                          ? t('mySales.even')
+                          : owes
+                            ? group.paid
+                              ? t('mySales.paidFee')
+                              : t('mySales.youPay')
+                            : group.paid
+                              ? paidText
+                              : t('mySales.youGet')}
                     </dt>
                     {/* Money to pay in the colour of a due step, money to get in petrol */}
                     <dd
                       className={
-                        owes && !group.paid ? 'text-warning-soft-foreground' : 'text-primary'
+                        owes && over && !group.paid
+                          ? 'text-warning-soft-foreground'
+                          : 'text-primary'
                       }
                     >
                       {formatPrice(Math.abs(group.totals.payout))} €

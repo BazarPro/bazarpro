@@ -685,10 +685,15 @@ struct SettleArgs {
     /// Of the unsold items those the team keeps as a donation (#423)
     #[serde(default)]
     donated_product_ids: Vec<Id>,
+    /// Those the seller leaves here just now, at the table: released and donated at once
+    #[serde(default)]
+    left_product_ids: Vec<Id>,
     /// Only the money: the unsold items stay as they are, e.g. when a transfer went out while
     /// the seller still has to come for the items
     #[serde(default)]
     keep_items: bool,
+    /// The cash register the money comes from
+    register_id: Option<Id>,
 }
 
 #[derive(Serialize)]
@@ -711,7 +716,14 @@ async fn settle_vendor(ctx: &mut Ctx, args: SettleArgs) -> AppResult<Settled> {
             event,
             vendor
         );
-    if has_unsold || !args.donated_product_ids.is_empty() {
+    let left: Vec<Uuid> = args.left_product_ids.iter().map(|id| id.0).collect();
+    let donated: Vec<Uuid> = args
+        .donated_product_ids
+        .iter()
+        .map(|id| id.0)
+        .chain(left.iter().copied())
+        .collect();
+    if has_unsold || !donated.is_empty() {
         event_roles::require_permission_or(
             ctx,
             event,
@@ -721,10 +733,20 @@ async fn settle_vendor(ctx: &mut Ctx, args: SettleArgs) -> AppResult<Settled> {
         .await?;
     }
     let settled_now = record_payout(ctx, event, vendor).await?;
-    if !args.donated_product_ids.is_empty() {
+    if !donated.is_empty() {
         let by = ctx.require_user()?;
         let event = docs::require_event(ctx, event).await?;
-        let donated: Vec<Uuid> = args.donated_product_ids.iter().map(|id| id.0).collect();
+        sql_exec!(
+            ctx.conn(),
+            "UPDATE event_products ep SET donation_released_at = COALESCE(donation_released_at, now())
+             FROM products p
+             WHERE p.id = ep.product_id AND ep.event_id = $1 AND p.vendor_id = $2
+               AND (ep.status = 'available' OR ep.auto_returned_at IS NOT NULL)
+               AND ep.product_id = ANY($3)",
+            event.id,
+            vendor,
+            &left
+        );
         donations::donate(ctx, &event, &donated, by, Some(vendor)).await?;
     }
     let unsold = if args.keep_items {
@@ -737,6 +759,14 @@ async fn settle_vendor(ctx: &mut Ctx, args: SettleArgs) -> AppResult<Settled> {
         ctx.touch(Topic::Event(event));
     }
     if let Some(event) = settled_now {
+        sql_exec!(
+            ctx.conn(),
+            "UPDATE event_sellers SET payout_register_id = booking_register($1, $3)
+             WHERE event_id = $1 AND user_id = $2",
+            event.id,
+            vendor,
+            args.register_id.map(|id| id.0)
+        );
         notify_settled(ctx, &event, vendor).await?;
     }
     Ok(Settled {
@@ -1084,7 +1114,8 @@ pub async fn unsettle(
         ctx.conn(),
         "UPDATE event_sellers SET payout_received = false, paid_by_transfer = false, commission_fee = 0, payout_amount = 0,
            intake_fee = NULL, intake_fee_items = NULL, fee_cap_credit = NULL,
-           fee_group_label = NULL, commission_percent = NULL, min_commission = NULL, payout_rounding = NULL
+           fee_group_label = NULL, commission_percent = NULL, min_commission = NULL, payout_rounding = NULL,
+           payout_register_id = NULL
          WHERE event_id = $1 AND user_id = $2 AND payout_received
          RETURNING id",
         event.id,

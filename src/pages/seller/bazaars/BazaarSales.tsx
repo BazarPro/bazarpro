@@ -8,7 +8,7 @@ import { formatPrice } from '../../../lib/utils';
 /** How much one has sold at a bazaar so far; leads to the single sales. */
 export function BazaarSales({
   eventId,
-  soFar: { sold, revenue },
+  soFar: { sold, payout, paid },
   itemCount = 0,
 }: {
   eventId: string;
@@ -33,8 +33,19 @@ export function BazaarSales({
                 : t('soFar.sold', { count: sold })}
           </span>
           {sold > 0 && (
-            <span className="text-lg font-semibold tabular-nums whitespace-nowrap">
-              {formatPrice(revenue)} €
+            <span className="text-sm text-muted-foreground">
+              {t(
+                payout < -0.005
+                  ? paid
+                    ? 'soFar.feePaid'
+                    : 'soFar.pay'
+                  : paid
+                    ? 'soFar.got'
+                    : 'soFar.get'
+              )}{' '}
+              <span className="text-lg font-semibold tabular-nums whitespace-nowrap text-foreground">
+                {formatPrice(Math.abs(payout))} €
+              </span>
             </span>
           )}
         </span>

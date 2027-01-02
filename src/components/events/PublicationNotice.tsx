@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CalendarClock, Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { useEventMoment } from '../../hooks/useEventMoment';
 import { useNowPassing } from '../../hooks/useNowPassing';
 import { api } from '../../lib/api/functions';
 import { useMutation } from '../../lib/api/react';
@@ -12,6 +13,7 @@ import { publication, suggestPublication } from '../../lib/publication';
 import { formatDateTimeDE } from '../../lib/utils';
 import { ScheduleDialog } from '../regulars/ScheduleDialog';
 import { Notice } from '../ui/notice';
+import { PageBand } from '../ui/page-band';
 import { Button } from '../ui/button';
 
 /**
@@ -22,12 +24,15 @@ export function PublicationNotice({
   event,
   canLead,
   reviews = false,
+  band = false,
   className,
 }: {
   event: Doc<'events'>;
   canLead: boolean;
   /** They approve it themselves, in the notice for administrators */
   reviews?: boolean;
+  /** As the band of the overview while publishing is what is due */
+  band?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation('organizer');
@@ -35,6 +40,7 @@ export function PublicationNotice({
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const now = useNowPassing([event.publishAt, event.startDate]);
+  const moment = useEventMoment(event, now);
   const state = publication(event, now);
   const approval = eventApproval(event);
   const pending = approval === 'pending';
@@ -70,43 +76,57 @@ export function PublicationNotice({
 
   return (
     <>
-      <Notice
-        icon={state === 'published' ? Eye : CalendarClock}
-        title={title}
-        className={className}
-        data-testid="publication-notice"
-        action={
-          canChange && (
-            <>
-              {state === 'planned' && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={saving}
-                  onClick={() => void attempt(true, null, t('publication.cancelled'))}
-                >
-                  {t('publication.cancel')}
-                </Button>
-              )}
-              <Button
-                size="sm"
-                variant={state === 'held' ? 'default' : 'outline'}
-                onClick={() => setOpen(true)}
-              >
-                {t(
-                  state === 'held'
-                    ? 'publication.publish'
-                    : state === 'planned'
-                      ? 'publication.change'
-                      : 'publication.schedule'
-                )}
+      {band ? (
+        <PageBand
+          data-testid="publication-notice"
+          eyebrow={`${moment} · ${event.title}`}
+          title={t('publication.bandTitle')}
+          text={[t('publication.bandText'), pending && !reviews && t('publication.pending')]
+            .filter(Boolean)
+            .join(' ')}
+          actions={
+            canChange && (
+              <Button size="lg" onClick={() => setOpen(true)}>
+                {t('publication.publish')}
               </Button>
-            </>
-          )
-        }
-      >
-        {text}
-      </Notice>
+            )
+          }
+        />
+      ) : (
+        <Notice
+          icon={state === 'published' ? Eye : CalendarClock}
+          title={title}
+          className={className}
+          data-testid="publication-notice"
+          action={
+            canChange && (
+              <>
+                {state === 'planned' && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={saving}
+                    onClick={() => void attempt(true, null, t('publication.cancelled'))}
+                  >
+                    {t('publication.cancel')}
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                  {t(
+                    state === 'held'
+                      ? 'publication.publish'
+                      : state === 'planned'
+                        ? 'publication.change'
+                        : 'publication.schedule'
+                  )}
+                </Button>
+              </>
+            )
+          }
+        >
+          {text}
+        </Notice>
+      )}
       <ScheduleDialog
         open={open}
         onOpenChange={setOpen}

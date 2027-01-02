@@ -32,6 +32,7 @@ export function BazaarDisplaySwitch<E extends Doc<'events'>>({
           key={display}
           type="button"
           aria-pressed={search.display === display}
+          title={t(`finder.display.${display}`)}
           onClick={() => search.setDisplay(display)}
           className={cn(
             'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring',
@@ -41,7 +42,7 @@ export function BazaarDisplaySwitch<E extends Doc<'events'>>({
           )}
         >
           <Icon className="size-4" aria-hidden />
-          {t(`finder.display.${display}`)}
+          <span className="max-sm:sr-only">{t(`finder.display.${display}`)}</span>
         </button>
       ))}
     </div>

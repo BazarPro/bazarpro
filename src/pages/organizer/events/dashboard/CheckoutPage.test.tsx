@@ -15,6 +15,7 @@ import i18n from '../../../../i18n';
 
 vi.mock('../../../../lib/api/react', () => ({
   useQuery: vi.fn(),
+  useOptionalQuery: vi.fn(),
   useIsFromDevice: vi.fn(() => false),
   useMutation: vi.fn(),
   useConnected: vi.fn(() => true),

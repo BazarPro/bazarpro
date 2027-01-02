@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { EventNotFound } from '../../../../components/events/EventNotFound';
+import { HelpersWithoutPlan } from '../../../../components/helpers/HelpersWithoutPlan';
 import { VolunteerPlanner } from '../../../../components/helpers/VolunteerPlanner';
-import { Button } from '../../../../components/ui/button';
-import { PageHeader } from '../../../../components/ui/page-header';
 import { PageSkeleton } from '../../../../components/ui/loading';
 import { useEventAccess } from '../../../../hooks/useEventAccess';
 import { api } from '../../../../lib/api/functions';
@@ -21,19 +20,7 @@ export function VolunteerPage() {
   if (event === null) return <EventNotFound />;
   if (!event || !vendors) return <PageSkeleton />;
   if (!event.features?.volunteerPlan) {
-    return (
-      <div className="page-wide space-y-6">
-        <PageHeader back={`/events/view/${eventId}`} title={t('features.volunteerPlan')} />
-        <div className="space-y-4 rounded-xl border bg-card p-8 text-center text-sm">
-          <p className="mx-auto max-w-lg text-muted-foreground">{t('features.volunteerPlanOff')}</p>
-          <Button asChild>
-            <Link to={`/events/view/${eventId}/settings?tab=registration`}>
-              {t('features.volunteerPlanOpen')}
-            </Link>
-          </Button>
-        </div>
-      </div>
-    );
+    return <HelpersWithoutPlan key={eventId} event={event} vendors={vendors} />;
   }
   return <VolunteerPlanner key={eventId} event={event} vendors={vendors} />;
 }

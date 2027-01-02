@@ -19,6 +19,8 @@ import { categoryName } from '../../../../i18n/categories';
 import { useTranslation } from 'react-i18next';
 import { FormSkeleton, Loading } from '../../../../components/ui/loading';
 import type { ReactNode } from 'react';
+import { itemEarnings, type EarningsEvent } from '../../../../lib/itemEarnings';
+import { formatPrice } from '../../../../lib/utils';
 
 /**
  * The facts of an item, in the order people think of them: what it is, what it costs,
@@ -46,7 +48,7 @@ export function MyProductBasicInfo({
   handedIn?: boolean;
   negotiation?: ReactNode;
   description?: ReactNode;
-  bazaars?: { title: string; categories?: string[] }[];
+  bazaars?: (EarningsEvent & { title: string; categories?: string[] })[];
 }) {
   const fixed = handedIn || fixedFields !== undefined;
   const { t } = useTranslation('seller');
@@ -62,6 +64,9 @@ export function MyProductBasicInfo({
   // Watch values for controlled components like Select
   const categoryId = watch('categoryId');
   const condition = watch('condition');
+  // With several bazaars there is no one answer
+  const earnings =
+    bazaars.length === 1 ? itemEarnings(Number(watch('price')), bazaars[0]) : undefined;
   // Only categories every chosen bazaar takes
   const restricting = bazaars.filter((event) => (event.categories?.length ?? 0) > 0);
   const restricted = restricting.length > 0;
@@ -120,7 +125,20 @@ export function MyProductBasicInfo({
           {errors.price ? (
             <FieldError id="price-error">{errors.price.message as string}</FieldError>
           ) : (
-            !fixed && <p className="text-xs text-muted-foreground">{t('form.priceHint')}</p>
+            !fixed && (
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                {!earnings
+                  ? t('form.priceHint')
+                  : earnings.keeps < 0
+                    ? t('form.feesAbovePrice', { fee: formatPrice(earnings.fees) })
+                    : earnings.fees > 0
+                      ? t('form.youGet', {
+                          amount: formatPrice(earnings.keeps),
+                          fee: formatPrice(earnings.fees),
+                        })
+                      : t('form.youGetAll')}
+              </p>
+            )
           )}
         </div>
 

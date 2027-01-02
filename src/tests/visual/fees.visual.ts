@@ -39,7 +39,9 @@ test('settlement with a least commission', async ({ page }) => {
 
   await page.goto(`${bazaar}/sellers`);
   await page.getByRole('link', { name: 'Hanna Händler' }).filter({ visible: true }).click();
-  await page.getByRole('tab', { name: 'Abrechnung', exact: true }).click();
+  await page.waitForURL(/\/sellers\/[^/]+$/);
+  await page.goto(page.url().replace('/sellers/', '/settle/'));
+  await page.getByText('Verkaufte Artikel und Abzüge').click();
   await expect(page.getByText(/^Provision \(/)).toBeVisible();
   await snap(page, 'fees-settlement');
 });
@@ -122,7 +124,7 @@ test('cash desk of a direct sale with a least commission', async ({ page, isPhon
 test('wizard: fees', async ({ page }) => {
   await login(page, USERS.organizer, 'organizer');
   await page.goto('/events/new');
-  await page.getByRole('button', { name: 'Ohne Vorlage weiter' }).click();
+  await page.getByRole('button', { name: /^Ohne Vorlage/ }).click();
   await page.getByLabel('Titel des Basars *').fill('Spieleflohmarkt');
   await page.locator('#startDay').fill('2027-06-12');
   await page.locator('#startTime').fill('10:00');

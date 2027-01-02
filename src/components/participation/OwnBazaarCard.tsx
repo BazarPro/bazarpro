@@ -20,8 +20,8 @@ import { useOptionalQuery, useQuery } from '../../lib/api/react';
 import type { Doc, Exclusion } from '../../lib/api/types';
 import { myBazaarPath } from '../../lib/myBazaarPath';
 import { describeSellerSchedule } from '../../lib/sellerFees';
-import type { SoldSoFar } from '../../lib/soldSoFar';
-import { cn, formatDateDE, formatPrice } from '../../lib/utils';
+import { soldText, type SoldSoFar } from '../../lib/soldSoFar';
+import { cn, formatDateDE } from '../../lib/utils';
 import { useNowPassing } from '../../hooks/useNowPassing';
 import { itemRegistrationClosesAt, resolveEventFeatures } from '../../shared/eventFeatures';
 import { isEventOver } from '../../shared/eventPhase';
@@ -60,7 +60,7 @@ export function OwnBazaarCard({
   /** Where the bazaar page leads back to */
   from?: string;
 }) {
-  const { t } = useTranslation(['events', 'sales']);
+  const { t } = useTranslation('events');
   const productCount = useQuery(api.events.getMyProductCountForEvent, { eventId: event._id });
   const statuses = useOptionalQuery(api.eventProducts.getMyEventProductStatuses, {
     eventId: event._id,
@@ -146,10 +146,7 @@ export function OwnBazaarCard({
                 <li className={line}>
                   <Receipt className="mt-0.5 size-4 shrink-0 text-success-soft-foreground" />
                   <Link to={`/my-sales#${event._id}`} className={link}>
-                    {t('sales:soFar.short', {
-                      sold: soFar.sold,
-                      amount: formatPrice(soFar.revenue),
-                    })}
+                    {soldText(soFar)}
                   </Link>
                 </li>
               )}
@@ -191,7 +188,7 @@ export function OwnBazaarCard({
         }
         actions={
           <>
-            <Button asChild className="flex-1">
+            <Button asChild variant="outline" className="flex-1">
               <Link to="/my-products" state={products}>
                 {productCount
                   ? t('search.myItemsCount', { count: productCount })

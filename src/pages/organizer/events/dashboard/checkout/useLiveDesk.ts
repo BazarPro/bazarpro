@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { api } from '../../../../../lib/api/functions';
 import { useConnected, useIsFromDevice, useMutation, useQuery } from '../../../../../lib/api/react';
 import type { Id } from '../../../../../lib/api/types';
+import { useCashRegister } from '../../../../../lib/cashRegister';
 import {
   clearCachedCart,
   loadCachedCart,
@@ -51,6 +52,7 @@ export function useLiveDesk(eventId: Id<'events'>): Desk {
   const { t } = useTranslation('organizer');
   const sell = useMutation(api.purchases.sellProducts);
   const connected = useConnected();
+  const { registerId, several } = useCashRegister(eventId);
   // Product pages and seller IDs too, for a look at an item without internet
   const event = useQuery(api.events.getEvent, { id: eventId });
   useOfflinePreparation(eventId, event, true);
@@ -121,6 +123,7 @@ export function useLiveDesk(eventId: Id<'events'>): Desk {
   return {
     eventId,
     training: false,
+    registerMissing: several && !registerId,
     event,
     read,
     useItem,
@@ -131,7 +134,8 @@ export function useLiveDesk(eventId: Id<'events'>): Desk {
     stored,
     storeCart,
     storeGiven,
-    sell: (request) => sell(request),
-    queue: (sale, feeCapSpent, taken) => enqueueSale(eventId, sale, feeCapSpent, taken),
+    sell: (request) => sell({ ...request, ...(registerId && { registerId }) }),
+    queue: (sale, feeCapSpent, taken) =>
+      enqueueSale(eventId, { ...sale, ...(registerId && { registerId }) }, feeCapSpent, taken),
   };
 }

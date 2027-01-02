@@ -76,7 +76,6 @@ export function SellerSteps({
         <li key={row.key} className="max-sm:w-full">
           <Link
             to={row.to}
-            replace
             className="flex min-h-11 items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm font-medium shadow-xs outline-none hover:border-primary/50 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
           >
             {row.waits ? (
@@ -189,7 +188,9 @@ export function HelpSection({
                   {formatBerlinDate(task.starts, locale)}, {taskTime(task, locale)}
                 </div>
               </div>
-              {entry.confirmed ? (
+              {entry.attended ? (
+                <Badge variant="success">{t('sellerDetails.attended')}</Badge>
+              ) : entry.confirmed ? (
                 <Badge variant="success">{t('sellerDetails.confirmed')}</Badge>
               ) : needsRelease(entry, task, vendors, ownerId) ? (
                 <Badge variant="warning">{t('sellerDetails.toRelease')}</Badge>

@@ -412,6 +412,20 @@ pub async fn refresh_running(ctx: &mut Ctx) -> AppResult<()> {
         .iter()
         .flat_map(|title| [title.de, title.en])
         .collect();
+    // First what refers to the old start: the volunteer plan and who was at the cash registers
+    sql_exec!(
+        ctx.conn(),
+        "WITH moved AS (
+           SELECT id, date_trunc('hour', now()) - interval '2 hours' - start_date AS by FROM events
+           WHERE title = ANY($1) AND end_date < now() + interval '1 day'),
+         tasks AS (
+           UPDATE volunteer_tasks t SET starts = starts + (extract(epoch FROM m.by) * 1000)::bigint,
+             ends = ends + (extract(epoch FROM m.by) * 1000)::bigint
+           FROM moved m WHERE t.event_id = m.id)
+         UPDATE cash_register_shifts s SET started_at = started_at + m.by, ended_at = ended_at + m.by
+         FROM moved m JOIN cash_registers r ON r.event_id = m.id WHERE r.id = s.register_id",
+        &titles
+    );
     let moved: Vec<Uuid> = sql_scalar!(fetch_all, ctx.conn(), "UPDATE events SET
            dropoff_start = dropoff_start + (date_trunc('hour', now()) - interval '2 hours' - start_date),
            dropoff_end = dropoff_end + (date_trunc('hour', now()) - interval '2 hours' - start_date),

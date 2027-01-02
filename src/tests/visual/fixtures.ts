@@ -216,6 +216,19 @@ export async function openAndSnap(
   await expect(page.locator('[role="dialog"], [role="alertdialog"], [role="menu"]')).toHaveCount(0);
 }
 
+/** The message to all sellers, on the page of the sellers; phones have it under "Mehr". */
+export async function openSellerMessage(page: Page, isPhone: boolean) {
+  if (isPhone) {
+    await page.getByRole('button', { name: 'Mehr', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Nachricht an Verkäufer' }).click();
+  } else {
+    await page.getByRole('button', { name: 'Nachricht an Verkäufer' }).click();
+  }
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 /** Asks the database of the tests; psql fills in the variables (`:'name'`). */
 function query(sql: string, variables: Record<string, string>) {
   const args = Object.entries(variables).flatMap(([key, value]) => ['-v', `${key}=${value}`]);

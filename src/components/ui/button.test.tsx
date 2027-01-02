@@ -12,7 +12,7 @@ describe('Button', () => {
   it('applies default classes', () => {
     render(<Button>Default</Button>);
     const button = screen.getByRole('button');
-    expect(button).toHaveClass('bg-primary');
+    expect(button).toHaveClass('bg-tag');
   });
 
   it('renders as a child when asChild is true', () => {

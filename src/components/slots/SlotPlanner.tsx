@@ -135,7 +135,7 @@ function PurposeSection({
         canManage && (
           <Button
             size="sm"
-            variant={slots.length ? 'outline' : 'default'}
+            variant="outline"
             aria-label={t('createFor', { purpose: label })}
             onClick={onCreate}
           >

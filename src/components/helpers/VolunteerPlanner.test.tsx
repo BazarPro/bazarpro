@@ -72,6 +72,7 @@ const entry = {
   guest: null,
   variant: null,
   confirmed: false,
+  attended: false,
   released: false,
 };
 const showPlan = (shown = event) =>
@@ -216,7 +217,7 @@ describe('volunteer planning', () => {
         <VolunteerPlanner event={event} vendors={[anna, ben as VendorWithCalculations]} />
       </MemoryRouter>
     );
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Helfer' }));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Rechte in der App' }));
     const rows = () =>
       within(screen.getByRole('region', { name: 'Helfer' }))
         .getAllByText(/Anna Beck|Ben Kurz|Eva/)
@@ -245,7 +246,7 @@ describe('volunteer planning', () => {
       { ...task, permissions: ['sale'] },
       { ...task, id: 'b', title: 'Abbau' },
     ];
-    plan.entries = [entry, { ...entry, id: 'f', taskId: 'b' }];
+    plan.entries = [entry, { ...entry, id: 'f', taskId: 'b', confirmed: true }];
     showPlan();
     fireEvent.mouseDown(screen.getByRole('tab', { name: /^Zu prüfen/ }));
     expect(screen.queryByRole('button', { name: /Abbau/ })).toBeNull();
@@ -275,7 +276,9 @@ describe('volunteer planning', () => {
         ],
       },
     });
-    expect(screen.getByText(/^Ab 1 Schicht: 5 % Provision statt 10 %, sobald/)).toBeVisible();
+    expect(
+      screen.getByText(/^Ab 1 Schicht: 5 % Provision statt 10 %\. Das gilt, sobald du da warst/)
+    ).toBeVisible();
     expect(screen.getByText(/^Ab 2 Mitbringlisten: 0 % Provision statt 10 %/)).toBeVisible();
   });
   it('adds a seller or somebody without an account from the same field', () => {

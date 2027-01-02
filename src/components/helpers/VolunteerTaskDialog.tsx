@@ -19,6 +19,7 @@ import { sharedLocale } from '../../i18n/format';
 import type { VendorWithCalculations } from '../../lib/api/types';
 import { formatBerlinRange } from '../../shared/berlinTime';
 import {
+  entryState,
   freePlaces,
   takenOf,
   type PlanningEvent,
@@ -130,8 +131,17 @@ export function VolunteerTaskDialog({
                   const unreleased = needsRelease(entry, task, vendors, event.organizerId);
                   // During the shift both may be open; the rights are needed first
                   const releaseFirst = unreleased && task.ends > now;
-                  const confirm = () =>
-                    void save({ type: 'confirm', id: entry.id, confirmed: true });
+                  const state = entryState(entry, task, now);
+                  const settled = state === 'attended' || state === 'confirmed';
+                  // Before it begins the team says yes, from then on: were they there?
+                  const check = () =>
+                    void save(
+                      state === 'toCheck'
+                        ? { type: 'attend', id: entry.id, attended: true }
+                        : { type: 'confirm', id: entry.id, confirmed: true }
+                    );
+                  const checkLabel =
+                    state === 'toConfirm' ? 'confirm' : task.supplies ? 'brought' : 'attended';
                   const release = (released: boolean) =>
                     void save({ type: 'release', id: entry.id, released });
                   return (
@@ -164,9 +174,9 @@ export function VolunteerTaskDialog({
                           )}
                         </div>
                       </div>
-                      {entry.confirmed ? (
+                      {settled ? (
                         <Badge variant="success">
-                          <Check /> {t('done')}
+                          <Check /> {t(state === 'confirmed' ? 'done' : checkLabel)}
                         </Badge>
                       ) : releaseFirst ? (
                         <Button
@@ -184,11 +194,11 @@ export function VolunteerTaskDialog({
                           size="sm"
                           variant="outline"
                           disabled={busy}
-                          title={t(task.supplies ? 'deliveredHint' : 'confirmHint')}
-                          aria-label={t('confirmFor', { name })}
-                          onClick={confirm}
+                          title={t(`${checkLabel}Hint`)}
+                          aria-label={t(`${checkLabel}For`, { name })}
+                          onClick={check}
                         >
-                          <Check /> {t('confirm')}
+                          <Check /> {t(checkLabel)}
                         </Button>
                       )}
                       <DropdownMenu>
@@ -204,12 +214,12 @@ export function VolunteerTaskDialog({
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          {releaseFirst && !entry.confirmed && (
-                            <DropdownMenuItem onSelect={confirm}>
-                              <Check className="mr-2 size-4" /> {t('confirm')}
+                          {releaseFirst && !settled && (
+                            <DropdownMenuItem onSelect={check}>
+                              <Check className="mr-2 size-4" /> {t(checkLabel)}
                             </DropdownMenuItem>
                           )}
-                          {unreleased && (!releaseFirst || entry.confirmed) && (
+                          {unreleased && (!releaseFirst || settled) && (
                             <DropdownMenuItem onSelect={() => release(true)}>
                               <ShieldCheck className="mr-2 size-4" /> {t('release')}
                             </DropdownMenuItem>
@@ -236,15 +246,21 @@ export function VolunteerTaskDialog({
                               )}
                             </DropdownMenuItem>
                           )}
-                          {entry.confirmed ? (
+                          {settled && (
                             <DropdownMenuItem
                               onSelect={() =>
-                                void save({ type: 'confirm', id: entry.id, confirmed: false })
+                                void save(
+                                  state === 'attended'
+                                    ? { type: 'attend', id: entry.id, attended: false }
+                                    : { type: 'confirm', id: entry.id, confirmed: false }
+                                )
                               }
                             >
-                              <Undo2 className="mr-2 size-4" /> {t('undo')}
+                              <Undo2 className="mr-2 size-4" />{' '}
+                              {t(state === 'attended' ? 'undoAttended' : 'undo')}
                             </DropdownMenuItem>
-                          ) : (
+                          )}
+                          {state !== 'attended' && (
                             <DropdownMenuItem
                               onSelect={() => void save({ type: 'leave', id: entry.id })}
                             >

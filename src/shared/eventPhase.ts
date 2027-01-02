@@ -21,3 +21,6 @@ export const isEventRunning = (event: EventPeriod, now?: number) =>
   eventPhase(event, now) === 'running';
 
 export const isEventOver = (event: EventPeriod, now?: number) => eventPhase(event, now) === 'ended';
+
+/** So long after a bazaar its money is the next step; later it stays under "Meine Verkäufe" */
+export const COLLECT_WITHIN = 14 * 24 * 60 * 60 * 1000;

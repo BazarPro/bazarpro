@@ -60,10 +60,10 @@ export function Sidebar({
     return (
       <Button
         key={item.page}
-        variant={active ? 'default' : 'ghost'}
+        variant={active ? 'soft' : 'ghost'}
         aria-current={active ? 'page' : undefined}
-        // The page open: filled in the action colour, in both themes alike
-        className="w-full justify-start shadow-none"
+        // Yellow is only for the one button on the page
+        className={cn('w-full justify-start', active && 'font-semibold')}
         onClick={() => {
           navigate(item.page);
           close();

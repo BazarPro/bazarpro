@@ -78,7 +78,7 @@ function essentialCalls(eventId: Id<'events'>): Call[] {
   ];
 }
 
-/** What the organizer pages of the event ask for (EventManagementDashboard, ProductManagementPage, SellerManagementPage, CashReconciliationPage, SettingsPage, VolunteerPage). */
+/** What the organizer pages of the event ask for (EventManagementDashboard, IntakePage, SettlePage, LivePage, ProductManagementPage, SellerManagementPage, CashReconciliationPage, SettingsPage, VolunteerPage). */
 function eventCalls(eventId: Id<'events'>): Call[] {
   return [
     { fn: api.users.viewer, args: {} },
@@ -97,6 +97,10 @@ function eventCalls(eventId: Id<'events'>): Call[] {
     // The overview and the dot in the menu; the takings are refused to some helpers
     { fn: api.insights.getOverview, args: { eventId } },
     { fn: api.insights.getCashiers, args: { eventId } },
+    { fn: api.insights.getTimeline, args: { eventId } },
+    // Which registers there are (useCashRegister), and what is in them
+    { fn: api.cashRegisters.list, args: { eventId } },
+    { fn: api.cashRegisters.getSummary, args: { eventId } },
     // Who helps when (VolunteerPlanner), for the organizers; refused to other helpers
     { fn: api.volunteers.plan, args: { eventId, roster: true } },
     // Last: what the copy now has (useOfflinePreparation)

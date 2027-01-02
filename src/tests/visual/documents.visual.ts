@@ -6,6 +6,7 @@ import {
   login,
   bazaarPath,
   eventId,
+  openSellerMessage,
   USERS,
   KIDS_BAZAAR,
   SKI_BAZAAR,
@@ -55,14 +56,13 @@ test('documents in the settings of a bazaar', async ({ page }) => {
   await snap(page, 'documents-settings');
 });
 
-test('a message with files', async ({ page }) => {
+test('a message with files', async ({ page, isPhone }) => {
   await page.route('**/api/documents', (route) =>
     route.fulfill({ json: { fileId: 'f1', contentType: 'application/pdf', size: 1_340_000 } })
   );
   await login(page, USERS.organizer, 'organizer');
   await page.goto(`${await bazaarPath(page, KIDS_BAZAAR)}/sellers`);
-  await page.getByRole('button', { name: 'Nachricht an Verkäufer' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = await openSellerMessage(page, isPhone);
   await dialog.getByLabel('Betreff').fill('Aufbau am Samstag');
   await dialog
     .getByLabel('Nachricht', { exact: true })

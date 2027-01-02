@@ -20,10 +20,13 @@ const MONEY_ICONS = {
 export function SellerWorkBadges({
   vendor,
   work,
+  intakeOpen = true,
   className,
 }: {
   vendor: VendorWithCalculations;
   work: SellerWork;
+  /** Before the intake nothing is missing yet: the items are only announced */
+  intakeOpen?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation('organizer');
@@ -51,7 +54,8 @@ export function SellerWorkBadges({
     <span className={cn('inline-flex flex-wrap gap-1.5', className)}>
       {intake > 0 && (
         <Badge variant="outline" className={mark}>
-          <PackageCheck className="h-3 w-3" /> {t('sellers.work.intake', { count: intake })}
+          <PackageCheck className="h-3 w-3" />{' '}
+          {t(intakeOpen ? 'sellers.work.intake' : 'sellers.work.announced', { count: intake })}
         </Badge>
       )}
       {fee > 0 && (
@@ -66,7 +70,7 @@ export function SellerWorkBadges({
       )}
       {money && MoneyIcon && (
         <Badge
-          variant={byBank ? 'secondary' : 'warning'}
+          variant={byBank ? 'secondary' : money.kind === 'collect' ? 'warning' : 'outline'}
           className={cn(mark, byBank && 'bg-primary/10 text-primary')}
           title={byBank ? t('settle.notInCash') : undefined}
         >

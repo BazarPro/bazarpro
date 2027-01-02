@@ -3,7 +3,7 @@ import { PageHeader } from '../../../../components/ui/page-header';
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
 import { Button } from '../../../../components/ui/button';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery } from '../../../../lib/api/react';
+import { useMutation, useOptionalQuery, useQuery } from '../../../../lib/api/react';
 import { api } from '../../../../lib/api/functions';
 import type { Id } from '../../../../lib/api/types';
 import { toast } from 'sonner';
@@ -34,6 +34,7 @@ export function SettingsPage() {
   const event = useQuery(api.events.getEvent, { id: eventId });
   const { isLoading, canManage, isOrganizer, isAdmin } = useEventAccess(eventId);
   const [tab, openTab] = useSettingsTab();
+  const overview = useOptionalQuery(api.insights.getOverview, isOrganizer ? { eventId } : 'skip');
 
   useEffect(() => {
     if (!isLoading && !canManage) {
@@ -86,25 +87,37 @@ export function SettingsPage() {
     );
 
   // The last thing on the page, quiet: deleting is rare and cannot be undone
-  const deletion = isOrganizer && (
+  const hasSales = (overview?.itemsSold ?? 0) > 0 || (overview?.items.sold ?? 0) > 0;
+  const deletion = isOrganizer && event.endDate >= Date.now() && (
     <section className="flex flex-col gap-3 rounded-xl border border-dashed border-destructive/40 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
       <div>
         <h2 className="font-sans text-sm font-semibold">{t('settingsPage.deleteTitle')}</h2>
-        <p className="text-sm text-muted-foreground">{t('settingsPage.deleteHint')}</p>
+        <p className="text-sm text-muted-foreground">
+          {t(hasSales ? 'settingsPage.deleteSales' : 'settingsPage.deleteHint')}
+        </p>
       </div>
-      <ConfirmDialog
-        trigger={
-          <Button type="button" variant="danger" size="sm" className="shrink-0">
-            <Trash2 className="size-4" />
-            {t('settingsPage.delete')}
-          </Button>
-        }
-        title={t('settingsPage.deleteTitle')}
-        description={t('settingsPage.deleteText')}
-        confirmLabel={t('settingsPage.deleteConfirm')}
-        onConfirm={handleDelete}
-        destructive
-      />
+      {!hasSales && (
+        <ConfirmDialog
+          trigger={
+            <Button type="button" variant="danger" size="sm" className="shrink-0">
+              <Trash2 className="size-4" />
+              {t('settingsPage.delete')}
+            </Button>
+          }
+          title={t('settingsPage.deleteAsk', { title: event.title })}
+          description={
+            overview
+              ? t('settingsPage.deleteCounts', {
+                  sellers: t('team.sellers', { count: overview.sellers }),
+                  items: t('products.itemCount', { count: overview.items.total }),
+                })
+              : t('settingsPage.deleteHint')
+          }
+          confirmLabel={t('settingsPage.deleteConfirm')}
+          onConfirm={handleDelete}
+          destructive
+        />
+      )}
     </section>
   );
 
@@ -120,7 +133,9 @@ export function SettingsPage() {
         title={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {t('settingsPage.title')}
-            {badges && <span className="text-base font-normal">{badges}</span>}
+            {badges && (
+              <span className="font-sans text-base font-normal tracking-normal">{badges}</span>
+            )}
           </span>
         }
       />

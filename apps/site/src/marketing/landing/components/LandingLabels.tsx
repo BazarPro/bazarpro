@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ExampleLabel } from './demo/ExampleLabel';
 import { Button } from '@app/components/ui/button';
+import { blueButton } from '../../../lib/siteButton';
 import { MarketingLink } from '@app/components/marketing/MarketingLink';
 import { useMarketing } from '@app/components/marketing/marketingEnv';
 import { labelItems } from './demo/labelItems';
@@ -20,7 +21,11 @@ export function LandingLabels() {
         </p>
         <h2 className={sectionTitle}>{t('labelsPage.teaser.title')}</h2>
         <p className={leadText}>{t('labelsPage.teaser.text')}</p>
-        <Button asChild size="lg" className="group h-auto min-h-11 whitespace-normal">
+        <Button
+          asChild
+          size="lg"
+          className={`group h-auto min-h-11 whitespace-normal ${blueButton}`}
+        >
           <MarketingLink to={page('/features') + '#universal-labels'}>
             {t('labelsPage.teaser.cta')}
             <ArrowRight className="transition-transform group-hover:translate-x-1" />

@@ -5,7 +5,8 @@
 :root {
   /*
    * Clean white with a strong colour for actions (blue unless an admin picks another
-   * scheme, see [data-brand] below); tag yellow marks what is due now and discounts,
+   * scheme, see [data-brand] below); tag yellow is what is due now: the one main button of
+   * a page, the step due and discounts,
    * coral is kept for warnings, green only for states. Focus rings in the action colour.
    */
   --font-size: 16px;
@@ -35,6 +36,8 @@
   --ring: var(--primary);
   --tag: #f6c445;
   --tag-foreground: #1b2326;
+  /* The darker edge under the one yellow button of a page */
+  --tag-shade: #d19a12;
   /* A dark ground in the action colour with white text in both themes: call to action, desk bar */
   --brand-panel: #1e40af;
   --tag-soft: #fdf1cc;
@@ -158,11 +161,18 @@
   --brand-panel: #881337;
 }
 
+/* The smallest text of the app: 13 instead of 12 px, many users are over 50 */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1.125 / 0.8125);
+}
+
 @theme inline {
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
   --font-display: 'Bricolage Grotesque', 'Inter', ui-sans-serif, system-ui, sans-serif;
   --color-primary-shade: var(--primary-shade);
   --color-tag: var(--tag);
+  --color-tag-shade: var(--tag-shade);
   --color-brand-panel: var(--brand-panel);
   --color-tag-foreground: var(--tag-foreground);
   --color-tag-soft: var(--tag-soft);
@@ -205,7 +215,7 @@
 @layer base {
   /* Everywhere, not only in #root: dialogs and menus render outside of it */
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
 
   /*
@@ -270,6 +280,18 @@
 
 html {
   font-size: var(--font-size);
+}
+
+/* Who asks their device for less motion gets none: dialogs, menus, pages */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Loading placeholders fade in after a moment, so pages that load fast do not flash */

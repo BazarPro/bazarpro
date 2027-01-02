@@ -219,7 +219,7 @@ function BuyerProof({ proof, token }: { proof: PurchaseProof; token: string }) {
                     onConfirm={() => void updateConsent(false)}
                   />
                 ) : (
-                  <Button type="submit" disabled={busy || !consent}>
+                  <Button type="submit" variant="outline" disabled={busy || !consent}>
                     {t('proof.send')}
                   </Button>
                 )}

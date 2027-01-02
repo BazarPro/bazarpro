@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { figuresPhase, organizerStepStates, stepsAllowed, ORGANIZER_STEPS } from './nextSteps';
+import {
+  beforeSteps,
+  figuresPhase,
+  organizerStepStates,
+  settleFigures,
+  stepsAllowed,
+  ORGANIZER_STEPS,
+} from './nextSteps';
 
 const HOUR = 3_600_000;
 const step = (ended: boolean, toSettle: number, settled: number, sellers = 5) =>
@@ -109,9 +116,35 @@ describe('the step that is due before the start (#495)', () => {
       intake: false,
       sale: true,
       settle: false,
+      helpers: false,
     });
     expect(due({ allowed: desk })).toBeUndefined();
     expect(due({ allowed: desk, now: 12 * HOUR })).toBe('sale');
     expect(due({ allowed: desk, now: 21 * HOUR, toSettle: 2 })).toBeUndefined();
+  });
+});
+
+describe('what comes before the steps', () => {
+  const event = { startDate: 100 * HOUR, endDate: 110 * HOUR, visibility: 'public' };
+  const first = (extra: object, now = 10, canLead = true) =>
+    beforeSteps({ ...event, ...extra } as Parameters<typeof beforeSteps>[0], now * HOUR, canLead);
+  it('is a refusal until the start, publishing and the check until the intake', () => {
+    expect(first({ approvalStatus: 'rejected' })).toBe('rejected');
+    expect(first({ approvalStatus: 'rejected' }, 105)).toBeUndefined();
+    expect(first({ approvalStatus: 'pending' })).toBe('pending');
+    expect(first({ approvalStatus: 'pending' }, 90)).toBeUndefined();
+    expect(first({ approvalStatus: 'pending', heldBack: true })).toBe('unpublished');
+    expect(first({ approvalStatus: 'approved' })).toBeUndefined();
+    expect(first({ approvalStatus: 'rejected' }, 10, false)).toBeUndefined();
+  });
+  it('never counts transfers as sellers at the table', () => {
+    expect(
+      settleFigures({
+        toSettle: 5,
+        settled: 1,
+        toTransfer: 3,
+        items: { available: 4, released: 1 },
+      } as Parameters<typeof settleFigures>[0])
+    ).toEqual({ open: 4, transfers: 3, atTheTable: 1, toReturn: 3 });
   });
 });

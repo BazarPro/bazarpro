@@ -15,6 +15,7 @@ import {
   Plus,
   Tag,
   Users,
+  KeyRound,
 } from 'lucide-react';
 import { eventApproval } from '../../../lib/eventApproval';
 import { useMutation, useQuery, useAuthState } from '../../../lib/api/react';
@@ -114,7 +115,7 @@ function MailboxButton({
       className={
         outline
           ? 'border-white/40 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20 hover:text-white'
-          : 'bg-white font-semibold text-primary shadow-lg hover:bg-white/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90'
+          : undefined
       }
     >
       <Link to={myBazaarPath(eventId)}>
@@ -445,7 +446,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
               <Button
                 size="lg"
                 // Wraps with large text instead of running out of the picture
-                className="h-auto min-h-11 whitespace-normal bg-white font-semibold text-primary shadow-lg hover:bg-white/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
+                className="h-auto min-h-11 whitespace-normal"
                 onClick={handleJoinAsVendor}
               >
                 <Plus className="mr-2 h-5 w-5" />
@@ -455,7 +456,8 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
               {(registration.until ||
                 registration.spots ||
                 registration.applies ||
-                registration.region) && (
+                registration.region ||
+                event.accessCode) && (
                 <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-white/85 md:justify-end">
                   {registration.until && (
                     <span className="inline-flex items-center gap-1.5">
@@ -473,6 +475,12 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
                     <span className="inline-flex items-center gap-1.5">
                       <Users className="h-3.5 w-3.5" />
                       {registration.applies}
+                    </span>
+                  )}
+                  {event.accessCode && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <KeyRound className="h-3.5 w-3.5" />
+                      {t('page.needsCode')}
                     </span>
                   )}
                   {registration.region && (
@@ -625,7 +633,7 @@ export function PublicEventLanding({ eventId, onNavigate }: PublicEventLandingPr
           {/* On phones conditions and contact come before the long description */}
           <div className="group/dates space-y-6 max-md:order-first">
             {(features.timeSlots || !!features.extraDates?.length) && (
-              <EventSchedule event={event} isSeller={isSeller === true && !exclusion} />
+              <EventSchedule event={event} />
             )}
             <EventPageSidebar
               event={event}

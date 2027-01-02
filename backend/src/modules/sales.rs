@@ -146,14 +146,19 @@ pub struct HandedIn {
     pub left: i64,
     /// Marked as returned by the night's cron: nobody has handed them over yet
     pub unconfirmed: i64,
+    /// When the last one was accepted
+    pub accepted_at: Option<DateTime<Utc>>,
 }
+
+/// Seller, then the fields of `HandedIn` in order
+type HandedInRow = (Uuid, i64, i64, i64, i64, Option<DateTime<Utc>>);
 
 /// Items handed in per seller of the event, for the event-wide views.
 pub async fn handed_in_by_seller(
     conn: &mut PgConnection,
     event_id: Uuid,
 ) -> sqlx::Result<HashMap<Uuid, HandedIn>> {
-    let rows: Vec<(Uuid, i64, i64, i64, i64)> = sql_as!(
+    let rows: Vec<HandedInRow> = sql_as!(
         fetch_all,
         conn,
         sqlx::AssertSqlSafe(format!(
@@ -161,7 +166,8 @@ pub async fn handed_in_by_seller(
            count(*) FILTER (WHERE ep.status IN {ACCEPTED_STATUSES}),
            count(*) FILTER (WHERE ep.status = 'available'),
            count(*) FILTER (WHERE ep.status = 'returned' AND ep.auto_returned_at IS NOT NULL
-                              AND ep.missing_at IS NULL)
+                              AND ep.missing_at IS NULL),
+           max(ep.accepted_at)
          FROM event_products ep JOIN products p ON p.id = ep.product_id
          WHERE ep.event_id = $1
          GROUP BY p.vendor_id"
@@ -170,15 +176,18 @@ pub async fn handed_in_by_seller(
     );
     Ok(rows
         .into_iter()
-        .map(|(seller, announced, accepted, left, unconfirmed)| {
-            let items = HandedIn {
-                announced,
-                accepted,
-                left,
-                unconfirmed,
-            };
-            (seller, items)
-        })
+        .map(
+            |(seller, announced, accepted, left, unconfirmed, accepted_at)| {
+                let items = HandedIn {
+                    announced,
+                    accepted,
+                    left,
+                    unconfirmed,
+                    accepted_at,
+                };
+                (seller, items)
+            },
+        )
         .collect())
 }
 

@@ -410,7 +410,7 @@ async fn moving_a_bazaar_moves_all_its_dates(db: PgPool) {
         start - Duration::days(1)
     );
     let shifts = "SELECT t.starts, e.reminded_for FROM volunteer_tasks t
-                  JOIN volunteer_entries e ON e.task_id = t.id";
+                  JOIN volunteer_entries e ON e.task_id = t.id WHERE e.guest = 'Gast'";
     let row: (i64, Option<i64>) = sqlx::query_as(shifts).fetch_one(&db).await.unwrap();
     assert_eq!(row, (ms(start + by), Some(ms(start + by))));
     let past = app

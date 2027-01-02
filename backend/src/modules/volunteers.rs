@@ -3,7 +3,7 @@
 //!
 //! A shift may bring rights in the app. Who is put down by the organizer has them at once,
 //! who signs up alone once the organizer releases them (`event_roles::sync_shift_rights`).
-//! Fee groups with the assignment `Shifts` lower the fees by confirmed entries
+//! Fee groups with the assignment `Shifts` lower the fees by attended entries
 //! (`volunteer_bonuses`).
 //!
 //! People without an account sign up through a link (`volunteer_guests`); every way into the
@@ -84,7 +84,10 @@ struct Entry {
     /// Of who signed up through the link
     guest_email: Option<String>,
     variant: Option<String>,
+    /// The team counts on it
     confirmed: bool,
+    /// Was there (or brought it): counts for the lower fees
+    attended: bool,
     /// The rights of the shift apply
     released: bool,
 }
@@ -293,7 +296,8 @@ pub async fn take_place(
     let reminded_for = (alone && Utc::now() >= evening_before(starts)).then_some(task.starts);
     sql_exec!(
         ctx.conn(),
-        "INSERT INTO volunteer_entries(event_id,task_id,user_id,guest,guest_id,variant,reminded_for,released) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+        "INSERT INTO volunteer_entries(event_id,task_id,user_id,guest,guest_id,variant,reminded_for,released,confirmed)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
         event,
         task.id,
         user,
@@ -301,7 +305,9 @@ pub async fn take_place(
         guest_id,
         variant,
         reminded_for,
-        released
+        released,
+        // Whom the team puts down needs no yes of the team
+        !alone
     );
     Ok(true)
 }
@@ -337,6 +343,11 @@ enum Action {
     Confirm {
         id: Uuid,
         confirmed: bool,
+    },
+    /// Was there: from the start of the shift on
+    Attend {
+        id: Uuid,
+        attended: bool,
     },
     Release {
         id: Uuid,
@@ -494,7 +505,7 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
             let removed: Option<Option<Uuid>> = sql_scalar!(
                 fetch_optional,
                 ctx.conn(),
-                "DELETE FROM volunteer_entries e USING volunteer_tasks t WHERE e.event_id=$1 AND e.id=$2 AND t.id=e.task_id AND NOT e.confirmed AND ($3 OR (e.user_id=$4 AND t.starts>$5)) RETURNING e.user_id",
+                "DELETE FROM volunteer_entries e USING volunteer_tasks t WHERE e.event_id=$1 AND e.id=$2 AND t.id=e.task_id AND NOT e.attended AND ($3 OR (e.user_id=$4 AND t.starts>$5)) RETURNING e.user_id",
                 event,
                 id,
                 manager,
@@ -504,17 +515,39 @@ async fn change(ctx: &mut Ctx, args: Change) -> AppResult<()> {
             rights.extend(removed.ok_or_else(conflict)?);
         }
         Action::Confirm { id, confirmed } => {
-            let row: Option<(Option<Uuid>,)> = sql_as!(
+            // Taking the promise back also takes back that they were there, and the lower fees
+            let row: Option<(Option<Uuid>, bool)> = sql_as!(
                 fetch_optional,
                 ctx.conn(),
-                "UPDATE volunteer_entries SET confirmed=$3 WHERE event_id=$1 AND id=$2 RETURNING user_id",
+                "UPDATE volunteer_entries e SET confirmed=$3, attended=$3 AND old.attended
+                 FROM volunteer_entries old
+                 WHERE e.event_id=$1 AND e.id=$2 AND old.id=e.id
+                 RETURNING e.user_id, old.attended AND NOT $3",
                 event,
                 id,
                 confirmed
             );
-            if let Some(user) = row.ok_or_else(invalid)?.0 {
+            if let (Some(user), true) = row.ok_or_else(invalid)? {
                 affected.insert(user);
             }
+        }
+        Action::Attend { id, attended } => {
+            let row: Option<(Option<Uuid>, i64)> = sql_as!(
+                fetch_optional,
+                ctx.conn(),
+                "UPDATE volunteer_entries e SET attended=$3, confirmed=e.confirmed OR $3
+                 FROM volunteer_tasks t
+                 WHERE e.event_id=$1 AND e.id=$2 AND t.id=e.task_id
+                 RETURNING e.user_id, t.starts",
+                event,
+                id,
+                attended
+            );
+            let (user, starts) = row.ok_or_else(invalid)?;
+            if attended && starts > Utc::now().timestamp_millis() {
+                return Err(AppError::bad_request("volunteers.notStarted"));
+            }
+            affected.extend(user);
         }
         Action::Release { id, released } => {
             let user: Option<Uuid> = sql_scalar!(
@@ -573,7 +606,7 @@ pub async fn assert_unused(ctx: &mut Ctx, event: Uuid) -> AppResult<()> {
 }
 
 /// Books the sales of the volunteers anew when the steps by finished shifts changed after
-/// some were confirmed, e.g. a bonus decided after the bazaar.
+/// some were there, e.g. a bonus decided after the bazaar.
 pub async fn fees_changed(ctx: &mut Ctx, old: &docs::Event, new: &EventFeatures) -> AppResult<()> {
     let steps = |features: &EventFeatures| -> Vec<_> {
         let groups = features.fee_groups.iter().cloned();
@@ -592,7 +625,7 @@ pub async fn fees_changed(ctx: &mut Ctx, old: &docs::Event, new: &EventFeatures)
         ctx.conn(),
         "SELECT DISTINCT n.user_id FROM volunteer_entries n
          JOIN event_sellers s ON s.event_id=n.event_id AND s.user_id=n.user_id
-         WHERE n.event_id=$1 AND n.confirmed AND NOT s.payout_received",
+         WHERE n.event_id=$1 AND n.attended AND NOT s.payout_received",
         event.id
     );
     for seller in sellers {

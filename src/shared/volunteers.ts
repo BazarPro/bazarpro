@@ -50,7 +50,10 @@ export type VolunteerEntry = {
   /** Of a guest who signed up through the link; none when the team wrote them down */
   guestEmail?: string | null;
   variant: string | null;
+  /** The team counts on it */
   confirmed: boolean;
+  /** Was there, or brought it: counts for the lower fees */
+  attended: boolean;
   /** The rights of the shift apply: put down by the organizer, or released by them */
   released: boolean;
 };
@@ -64,6 +67,8 @@ export type VolunteerAction =
   | { type: 'delete' | 'leave'; id: string }
   | { type: 'join'; id: string; seller?: string; guest?: string; variant?: string }
   | { type: 'confirm'; id: string; confirmed: boolean }
+  /** Only once it has begun */
+  | { type: 'attend'; id: string; attended: boolean }
   | { type: 'release'; id: string; released: boolean }
   | { type: 'external'; ids: string[]; external: boolean };
 
@@ -91,6 +96,7 @@ export type GuestEntry = {
   instructions: string;
   variant: string | null;
   confirmed: boolean;
+  attended: boolean;
 };
 /** What the link in the mail to a guest shows */
 export type GuestSignup = {
@@ -108,6 +114,31 @@ export type GuestSignup = {
 /** How many of a variety are promised already */
 export function takenOf(task: VolunteerTask, variant: string): number {
   return Object.hasOwn(task.counts, variant) ? task.counts[variant] : 0;
+}
+
+export type EntryState = 'attended' | 'toCheck' | 'confirmed' | 'toConfirm';
+
+/**
+ * Where a promise stands: before it begins the team says yes to it, from then on only whether
+ * they were there matters.
+ */
+export function entryState(
+  entry: { confirmed: boolean; attended: boolean },
+  task: { starts: number },
+  now: number
+): EntryState {
+  if (entry.attended) return 'attended';
+  if (task.starts <= now) return 'toCheck';
+  return entry.confirmed ? 'confirmed' : 'toConfirm';
+}
+
+/** How a promise reads for the one who gave it, as a key of the texts */
+export function promiseLabel(
+  entry: { confirmed: boolean; attended: boolean },
+  task: { supplies: boolean }
+): 'attended' | 'brought' | 'done' | 'signed' {
+  if (entry.attended) return task.supplies ? 'brought' : 'attended';
+  return entry.confirmed ? 'done' : 'signed';
 }
 
 /** Places left: the total, or less when the varieties together allow less */
